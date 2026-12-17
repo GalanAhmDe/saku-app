@@ -1130,12 +1130,12 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_PApjQbeKEPydlEa77ToLOg_q-yQMlD8';
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        storage: window.sessionStorage,
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    });
+  auth: {
+    storage: window.sessionStorage,
+    persistSession: true,
+    autoRefreshToken: true
+  }
+});
 
     const PIE_COLORS = ['#FACC15', '#38BDF8', '#FB7185', '#C084FC', '#FB923C', '#22D3EE', '#F472B6'];
     const MONTH_OPTIONS = [
@@ -2099,20 +2099,26 @@
       listEl.innerHTML = filtered.map((t) => buildTrxCardHtml(t, false)).join('');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      initMonthYearDropdowns();
-      applyTheme(localStorage.getItem('SAKU_DARK') === '1');
-      document.getElementById('authSection').classList.remove('hidden');
-      document.getElementById('appSection').classList.add('hidden');
-    });
+    window.addEventListener('pagehide', () => {
+  if (STATE.user) {
+    sb.auth.signOut();
+  }
+});
+
+window.addEventListener('DOMContentLoaded', async () => {
+  initMonthYearDropdowns();
+  applyTheme(localStorage.getItem('SAKU_DARK') === '1');
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user) {
+    STATE.user = session.user;
+    await seedDefaultCategoriesIfEmpty();
+    enterApp();
+  } else {
+    document.getElementById('authSection').classList.remove('hidden');
+    document.getElementById('appSection').classList.add('hidden');
+  }
+});
+  
   </script>
 </body>
 </html>
-```[cite: 4]
-
-### Cara Verifikasi Setelah Commit & Push
-1. **Commit & push** perubahan `index.html` ke branch `main` di GitHub, lalu tunggu *deployment* Vercel selesai (`Ready`).
-2. **Buka URL aplikasi di tab baru** dan pastikan halaman **Masuk** tampil terlebih dahulu sebelum masuk ke dashboard.
-3. **Login**, buat 1 transaksi/kategori/catatan, lalu buka *Console* (`F12`) untuk memastikan tidak ada lagi error `403` maupun error *query*[cite: 3].
-
-<FollowUp label="Want me to check if any RLS policy or table column still blocks saving data?" query="Yes, check if any RLS policy or table column still blocks saving data in Supabase for SAKU."/>
