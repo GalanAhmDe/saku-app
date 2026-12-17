@@ -9,7 +9,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
+    #waQr:empty { display: none; }
     :root {
       --bg-app: #F3F6F4;
       --bg-surface: #FFFFFF;
@@ -555,7 +557,17 @@
       .trx-item-right { width: 100%; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--border); }
     }
 
+    #formalReport { display: none; }
+    button.brand { border:0; background:none; padding:0; font-family:inherit; cursor:pointer; }
+    .cmd { padding:8px 11px; border-radius:10px; background:var(--bg-subtle); margin-bottom:6px; font-size:12.5px; }
+    .cmd code { font-weight:800; display:block; }
     @media print {
+      body.print-formal > * { display:none !important; }
+      body.print-formal, body.print-formal #formalReport { display:block !important; background:#fff; color:#000; }
+      #formalReport { font:11px Arial, sans-serif; }
+      #formalReport table { width:100%; border-collapse:collapse; margin-bottom:14px; }
+      #formalReport th, #formalReport td { border:1px solid #555; padding:4px 6px; text-align:left; }
+      #formalReport .r { text-align:right; }
       .topbar, .glass-rail, .toast-stack, .modal-backdrop, .no-print { display: none !important; }
       body, body.dark { background: #FFFFFF; color: #0F172A; }
       .card, .trx-item-card { box-shadow: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; transform: none !important; }
@@ -588,7 +600,7 @@
   <div id="authSection" class="auth-wrap">
     <div class="auth-card anim-enter">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <div class="brand">
+        <button type="button" class="brand" title="Ke Beranda" onclick="goHome()">
           <span class="brand-badge">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
@@ -596,7 +608,7 @@
             </svg>
           </span>
           <span>SAKU</span>
-        </div>
+        </button>
         <button type="button" class="icon-btn theme-icon-btn" onclick="toggleTheme()" title="Mode Siang / Malam"></button>
       </div>
       <p style="font-size:13px;color:var(--text-muted);margin:0 0 16px;">Catat rekening, cash, kalender peringatan, dan laporan PDF.</p>
@@ -653,7 +665,7 @@
             <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
         </button>
-        <div class="brand">
+        <button type="button" class="brand" title="Ke Beranda" onclick="goHome()">
           <span class="brand-badge">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
@@ -661,7 +673,7 @@
             </svg>
           </span>
           <span>SAKU</span>
-        </div>
+        </button>
         <span style="font-size:12.5px;font-weight:700;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="headerPageTitle">Dashboard</span>
       </div>
 
@@ -722,6 +734,10 @@
           <polyline points="14 2 14 8 20 8"></polyline>
         </svg>
         <span>PDF</span>
+      </button>
+      <button type="button" id="navBot" class="rail-btn" onclick="showPage('bot')" title="Bot WhatsApp">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+        <span>Bot WA</span>
       </button>
 
       <div class="rail-divider"></div>
@@ -786,6 +802,11 @@
             <div id="cashBalanceText" class="big-amount c-green num">****</div>
             <div style="font-size:11.5px;color:var(--text-muted);">Saldo arus tunai</div>
           </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0;font-size:15px;">Grafik Cash Flow</h3>
+          <div id="cashFlowChart"></div>
         </div>
 
         <div class="grid-2">
@@ -1012,6 +1033,10 @@
                 <label for="calNoteDetail">Isi Notes</label>
                 <textarea id="calNoteDetail" placeholder="Tulis pengingat atau catatan penting untuk tanggal ini..."></textarea>
               </div>
+              <div class="field">
+                <label for="calNoteTime">Jam pengingat WA (kosongkan jika tidak perlu)</label>
+                <input type="time" id="calNoteTime" />
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="submit" class="btn btn-primary">Simpan Notes</button>
                 <button type="button" class="btn btn-secondary" onclick="handleDeleteCalNote()">Hapus Notes</button>
@@ -1089,7 +1114,10 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="btn btn-primary" onclick="triggerPrintPdf()">Unduh / Cetak PDF</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="triggerPrintPdf(false)">PDF Kreatif</button>
+              <button type="button" class="btn btn-secondary" onclick="triggerPrintPdf(true)">PDF Formal</button>
+            </div>
           </div>
         </div>
 
@@ -1119,8 +1147,23 @@
           <div id="reportCardList" class="trx-card-list"></div>
         </div>
       </section>
+      <section id="pageBot" class="hidden anim-enter">
+        <div class="card">
+          <h2 style="margin:0 0 6px;font-size:18px;">Bot WhatsApp SAKU</h2>
+          <p id="waStatus" style="font-size:13px;">Memeriksa...</p>
+          <div id="waQr" style="background:#fff;width:fit-content;margin-bottom:10px;border:8px solid #fff;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="connectWa()">Koneksi</button>
+            <button type="button" class="btn btn-secondary" onclick="loadWaStatus()">Cek Status</button>
+            <button type="button" class="btn btn-secondary" onclick="disconnectWa()">Putuskan</button>
+          </div>
+        </div>
+        <div class="card"><h3 style="margin:0 0 10px;font-size:15px;">Instruksi (kirim ke chat diri sendiri, awali dengan SAKU)</h3><div class="cmd"><code>SAKU BANTUAN</code>Daftar perintah</div><div class="cmd"><code>SAKU SALDO</code>Saldo rekening, cash, total</div><div class="cmd"><code>SAKU KELUAR 25000 cash Bensin # isi motor</code>Catat pengeluaran (cash atau rek)</div><div class="cmd"><code>SAKU MASUK 3000000 rek Gaji</code>Catat pemasukan</div><div class="cmd"><code>SAKU RIWAYAT</code>10 transaksi terakhir beserta ID</div><div class="cmd"><code>SAKU EDIT TRX-XXXX 30000</code>Ubah nominal</div><div class="cmd"><code>SAKU HAPUS TRX-XXXX</code>Hapus transaksi</div><div class="cmd"><code>SAKU LAPORAN 12-2026</code>Ringkasan bulanan per kategori</div><div class="cmd"><code>SAKU KATEGORI</code>Lihat kategori</div><div class="cmd"><code>SAKU TAMBAHKATEGORI keluar Parkir</code>Tambah kategori</div><div class="cmd"><code>SAKU HAPUSKATEGORI keluar Parkir</code>Hapus kategori</div><div class="cmd"><code>SAKU CATATAN 2026-12-20 08:00 Bayar listrik</code>Simpan notes + pengingat (jam boleh dikosongkan)</div><div class="cmd"><code>SAKU LIHATCATATAN</code>Notes mendatang</div><div class="cmd"><code>SAKU HAPUSCATATAN 2026-12-20</code>Hapus notes</div><div class="cmd"><code>SAKU PUTUS</code>Putuskan koneksi</div></div>
+      </section>
     </main>
   </div>
+
+  <div id="formalReport"></div>
 
   <script>
     // =========================================================================
@@ -1150,7 +1193,8 @@
       transaction: 'Catat Transaksi',
       calendar: 'Kalender & Notes',
       history: 'Riwayat Transaksi',
-      report: 'Laporan PDF'
+      report: 'Laporan PDF',
+      bot: 'Bot WhatsApp'
     };
 
     let STATE = {
@@ -1303,6 +1347,7 @@
       const mSel = document.getElementById('dashMonthSel').value || 'ALL';
       document.getElementById('dashMonthLabel').textContent = 'Periode: ' + formatPeriodLabel(ySel, mSel);
       renderPies();
+      renderCashFlow();
       renderDashboardRecentTrx();
     }
 
@@ -1556,7 +1601,7 @@
 
     function showPage(page) {
       document.getElementById('glassRail').classList.remove('open');
-      const allPages = ['dashboard', 'categoryDetail', 'transaction', 'calendar', 'history', 'report'];
+      const allPages = ['dashboard', 'categoryDetail', 'transaction', 'calendar', 'history', 'report', 'bot'];
       allPages.forEach((p) => {
         const sec = document.getElementById('page' + p.charAt(0).toUpperCase() + p.slice(1));
         const isTarget = p === page;
@@ -1574,6 +1619,7 @@
       if (page === 'calendar') renderCalendar();
       if (page === 'history') renderHistoryCards();
       if (page === 'report') renderReport();
+      if (page === 'bot') loadWaStatus();
     }
 
     function openCategoryTablePage(trxType, catName) {
@@ -1693,6 +1739,7 @@
 
         renderBalanceDisplays();
         renderPies();
+        renderCashFlow();
         renderDashboardRecentTrx();
         renderCalendar();
         populateCategorySelect();
@@ -1850,6 +1897,7 @@
       const found = STATE.calendar_notes.find((n) => n.note_date === selDate);
       document.getElementById('calNoteTitle').value = found ? (found.title || '') : '';
       document.getElementById('calNoteDetail').value = found ? (found.detail || '') : '';
+      document.getElementById('calNoteTime').value = found && found.remind_at ? new Date(found.remind_at).toTimeString().slice(0, 5) : '';
 
       const ymStr = selDate.slice(0, 7);
       const monthNotes = STATE.calendar_notes.filter((n) => String(n.note_date).indexOf(ymStr) === 0);
@@ -1888,10 +1936,16 @@
       if (!ok) return;
 
       const existing = STATE.calendar_notes.find((n) => n.note_date === selDate);
+      const time = document.getElementById('calNoteTime').value;
+      const remind = {};
+      if (time || (existing && existing.remind_at)) {
+        remind.remind_at = time ? new Date(selDate + 'T' + time).toISOString() : null;
+        remind.wa_sent = false;
+      }
       let res;
       if (existing) {
         res = await sb.from('calendar_notes')
-          .update({ title: titleVal, detail: detailVal, updated_at: new Date().toISOString() })
+          .update({ ...remind, title: titleVal, detail: detailVal, updated_at: new Date().toISOString() })
           .eq('note_id', existing.note_id);
       } else {
         res = await sb.from('calendar_notes').insert({
@@ -1900,7 +1954,8 @@
           auth_user_id: STATE.user.id,
           note_date: selDate,
           title: titleVal,
-          detail: detailVal
+          detail: detailVal,
+          ...remind
         });
       }
 
@@ -2097,14 +2152,113 @@
       refreshData();
     }
 
-    async function triggerPrintPdf() {
+    async function triggerPrintPdf(formal) {
       const ok = await openConfirmPopup({
-        title: 'Cetak / Simpan PDF',
+        title: formal ? 'Cetak PDF Formal' : 'Cetak PDF Kreatif',
         message: 'Buka dialog cetak untuk menyimpan laporan sebagai PDF?',
         okText: 'Buka Cetak'
       });
       if (!ok) return;
+      if (formal) buildFormalReport();
+      document.body.classList.toggle('print-formal', formal);
       window.print();
+    }
+    window.addEventListener('afterprint', () => document.body.classList.remove('print-formal'));
+
+    function buildFormalReport() {
+      const y = document.getElementById('repYearSel').value;
+      const m = document.getElementById('repMonthSel').value;
+      const rows = STATE.transactions
+        .filter((t) => (y === 'ALL' || t.trx_date.slice(0, 4) === y) && (m === 'ALL' || t.trx_date.slice(5, 7) === m))
+        .sort((a, b) => a.trx_date.localeCompare(b.trx_date));
+      const total = { INCOME: 0, EXPENSE: 0 };
+      const cats = {};
+      rows.forEach((t) => {
+        const label = (t.type === 'INCOME' ? 'Pemasukan' : 'Pengeluaran') + '|' + t.category_name;
+        total[t.type] += Number(t.amount);
+        cats[label] = (cats[label] || 0) + Number(t.amount);
+      });
+      const table = (head, body) => '<table><thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+        body.map((r) => '<tr>' + r.map((c) => '<td' + (String(c).startsWith('Rp') ? ' class="r"' : '') + '>' + escapeHtml(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+      document.getElementById('formalReport').innerHTML =
+        '<h2>LAPORAN KEUANGAN</h2><p>' + escapeHtml(document.getElementById('reportMeta').textContent) + '<br>Dicetak: ' + getTodayIso() + '</p>' +
+        '<h3>Ringkasan</h3>' + table(['Keterangan', 'Jumlah'], [
+          ['Total pemasukan', formatRp(total.INCOME)], ['Total pengeluaran', formatRp(total.EXPENSE)],
+          ['Selisih periode', formatRp(total.INCOME - total.EXPENSE)], ['Saldo rekening saat ini', formatRp(STATE.bank_balance)],
+          ['Saldo cash saat ini', formatRp(STATE.cash_balance)], ['Total aset saat ini', formatRp(STATE.total_asset)]]) +
+        '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), formatRp(cats[k])])) +
+        '<h3>Rincian Transaksi</h3>' + table(['No', 'Tanggal', 'Jenis', 'Kategori', 'Sumber', 'Catatan', 'Jumlah'],
+          rows.map((t, i) => [i + 1, t.trx_date, t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', formatRp(t.amount)]));
+    }
+
+    function goHome() {
+      if (STATE.user) showPage('dashboard');
+      else switchAuthTab('login');
+    }
+
+    function renderCashFlow() {
+      const y = document.getElementById('dashYearSel').value || 'ALL';
+      const m = document.getElementById('dashMonthSel').value || 'ALL';
+      const now = new Date();
+      const wholeYear = y !== 'ALL' && m === 'ALL';
+      const endY = y === 'ALL' ? now.getFullYear() : Number(y);
+      const endM = wholeYear ? 11 : (m === 'ALL' ? now.getMonth() : Number(m) - 1);
+      const count = wholeYear ? 12 : 6;
+      const data = [];
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(endY, endM - i, 1);
+        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        const sum = (type) => STATE.transactions.filter((t) => t.type === type && t.trx_date.startsWith(key))
+          .reduce((a, t) => a + Number(t.amount), 0);
+        data.push({ label: MONTH_OPTIONS[d.getMonth()].l.slice(0, 3), inc: sum('INCOME'), exp: sum('EXPENSE') });
+      }
+      const max = Math.max(1, ...data.map((d) => Math.max(d.inc, d.exp)));
+      const w = 600 / count;
+      const bar = (v, x, color, label) => '<rect x="' + x + '" y="' + (150 - v / max * 140) + '" width="' + w * 0.3 + '" height="' + (v / max * 140) +
+        '" rx="3" style="fill:var(' + color + ')"><title>' + label + ' ' + formatRp(v) + '</title></rect>';
+      document.getElementById('cashFlowChart').innerHTML =
+        '<div style="font-size:12px;margin:4px 0 8px;"><span class="c-green">■ Masuk</span> &nbsp; <span class="c-red">■ Keluar</span> &nbsp; Tertinggi: ' + formatRp(max > 1 ? max : 0) + '</div>' +
+        '<svg viewBox="0 0 600 170" width="100%">' + data.map((d, i) =>
+          bar(d.inc, i * w + w * 0.18, '--green-bright', 'Masuk') + bar(d.exp, i * w + w * 0.52, '--red', 'Keluar') +
+          '<text x="' + (i * w + w / 2) + '" y="166" text-anchor="middle" font-size="12" style="fill:var(--text-muted)">' + d.label + '</text>').join('') + '</svg>';
+    }
+
+    let waTimer = null;
+
+    async function loadWaStatus() {
+      clearTimeout(waTimer);
+      const el = document.getElementById('waStatus');
+      const box = document.getElementById('waQr');
+      if (!STATE.user || document.getElementById('pageBot').classList.contains('hidden')) return;
+      const { data, error } = await sb.from('wa_links').select('*').eq('user_id', STATE.user.id).maybeSingle();
+      clearTimeout(waTimer);
+      box.innerHTML = '';
+      if (error) { el.textContent = 'Gagal cek status: ' + error.message; return; }
+      if (!data) { el.textContent = '❌ Belum terhubung. Bot belum bisa digunakan.'; return; }
+      if (data.phone) { el.textContent = '✅ Terhubung. Kirim SAKU BANTUAN ke chat diri sendiri (+' + data.phone + ').'; return; }
+      if (data.qr) {
+        el.textContent = 'Scan dari HP-mu: WhatsApp > Perangkat tertaut > Tautkan perangkat.';
+        new QRCode(box, { text: data.qr, width: 230, height: 230, correctLevel: QRCode.CorrectLevel.L });
+      } else el.textContent = 'Menunggu QR dari server bot...';
+      waTimer = setTimeout(loadWaStatus, 3000);
+    }
+
+    async function connectWa() {
+      const ok = await openConfirmPopup({
+        title: 'Tautkan WhatsApp',
+        message: 'Server bot SAKU akan ditautkan sebagai perangkat di WhatsApp Anda, sehingga pengelola server secara teknis bisa mengakses chat Anda. Ada juga risiko nomor diblokir WhatsApp. Lanjutkan?',
+        okText: 'Saya Setuju'
+      });
+      if (!ok) return;
+      await sb.from('wa_links').delete().eq('user_id', STATE.user.id);
+      const { error } = await sb.from('wa_links').insert({ user_id: STATE.user.id });
+      if (error) return showToast('error', error.message);
+      loadWaStatus();
+    }
+
+    async function disconnectWa() {
+      await sb.from('wa_links').delete().eq('user_id', STATE.user.id);
+      loadWaStatus();
     }
 
     function renderHistoryCards() {
