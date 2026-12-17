@@ -1130,12 +1130,12 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_PApjQbeKEPydlEa77ToLOg_q-yQMlD8';
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    storage: window.sessionStorage,
-    persistSession: true,
-    autoRefreshToken: true
-  }
-});
+      auth: {
+        storage: window.sessionStorage,
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
 
     const PIE_COLORS = ['#FACC15', '#38BDF8', '#FB7185', '#C084FC', '#FB923C', '#22D3EE', '#F472B6'];
     const MONTH_OPTIONS = [
@@ -1238,11 +1238,28 @@
       return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
     }
 
-    function initMonthYearDropdowns() {
+    function buildYearList() {
       const nowYear = new Date().getFullYear();
-      const years = [];
-      for (let y = nowYear - 4; y <= nowYear + 2; y++) years.push(String(y));
+      const set = new Set();
+      for (let y = nowYear - 4; y <= nowYear + 2; y++) set.add(String(y));
+      (STATE.transactions || []).forEach((t) => {
+        const y = String(t.trx_date || '').slice(0, 4);
+        if (/^\d{4}$/.test(y)) set.add(y);
+      });
+      return Array.from(set).sort((a, b) => Number(b) - Number(a));
+    }
 
+    function initMonthYearDropdowns() {
+      const prevDashM = document.getElementById('dashMonthSel').value || 'ALL';
+      const prevDashY = document.getElementById('dashYearSel').value || 'ALL';
+      const prevHistM = document.getElementById('histMonthSel').value || 'ALL';
+      const prevHistY = document.getElementById('histYearSel').value || 'ALL';
+      const hasRep = Boolean(document.getElementById('repMonthSel').options.length);
+      const today = getTodayIso();
+      const prevRepM = hasRep ? document.getElementById('repMonthSel').value : today.slice(5, 7);
+      const prevRepY = hasRep ? document.getElementById('repYearSel').value : today.slice(0, 4);
+
+      const years = buildYearList();
       const baseMonthHtml = MONTH_OPTIONS.map((m) => '<option value="' + m.v + '">' + m.l + '</option>').join('');
       const allMonthHtml = '<option value="ALL">Semua</option>' + baseMonthHtml;
       const allYearHtml = '<option value="ALL">Semua</option>' + years.map((y) => '<option value="' + y + '">' + y + '</option>').join('');
@@ -1251,17 +1268,15 @@
       document.getElementById('dashYearSel').innerHTML = allYearHtml;
       document.getElementById('histMonthSel').innerHTML = allMonthHtml;
       document.getElementById('histYearSel').innerHTML = allYearHtml;
-
-      const today = getTodayIso();
       document.getElementById('repMonthSel').innerHTML = allMonthHtml;
       document.getElementById('repYearSel').innerHTML = allYearHtml;
 
-      document.getElementById('dashMonthSel').value = 'ALL';
-      document.getElementById('dashYearSel').value = 'ALL';
-      document.getElementById('histMonthSel').value = 'ALL';
-      document.getElementById('histYearSel').value = 'ALL';
-      document.getElementById('repMonthSel').value = today.slice(5, 7);
-      document.getElementById('repYearSel').value = today.slice(0, 4);
+      document.getElementById('dashMonthSel').value = prevDashM;
+      document.getElementById('dashYearSel').value = prevDashY;
+      document.getElementById('histMonthSel').value = prevHistM;
+      document.getElementById('histYearSel').value = prevHistY;
+      document.getElementById('repMonthSel').value = prevRepM;
+      document.getElementById('repYearSel').value = prevRepY;
     }
 
     function matchesDashPeriod(dateStr) {
@@ -1379,6 +1394,27 @@
       document.getElementById('tabRegBtn').classList.toggle('active', mode === 'register');
     }
 
+    async function ensureUserProfileRow(user, extraMeta) {
+      if (!user || !user.id) return;
+      const meta = Object.assign({}, user.user_metadata || {}, extraMeta || {});
+      const profilePayload = {
+        user_id: user.id,
+        email: (user.email || meta.email || '').toLowerCase(),
+        phone: meta.phone || '',
+        name: meta.name || (user.email ? user.email.split('@')[0] : 'Pengguna'),
+        password_hash: 'supabase_auth',
+        status: 'ACTIVE'
+      };
+
+      const { error } = await sb
+        .from('users')
+        .upsert(profilePayload, { onConflict: 'user_id', ignoreDuplicates: false });
+
+      if (error) {
+        console.warn('Sinkronisasi tabel users:', error.message);
+      }
+    }
+
     // AUTH DENGAN SUPABASE
     async function doRegister(e) {
       e.preventDefault();
@@ -1402,6 +1438,7 @@
 
       if (data.session && data.user) {
         STATE.user = data.user;
+        await ensureUserProfileRow(data.user, { name, phone });
         await seedDefaultCategoriesIfEmpty();
         enterApp();
         showToast('success', 'Akun berhasil dibuat! Selamat datang, ' + name);
@@ -1426,10 +1463,19 @@
       if (error) return showAuthAlert('error', error.message || 'Email atau kata sandi salah.');
 
       STATE.user = data.user;
+      await ensureUserProfileRow(data.user);
       await seedDefaultCategoriesIfEmpty();
       enterApp();
       const displayName = (data.user.user_metadata && data.user.user_metadata.name) || data.user.email;
       showToast('success', 'Selamat datang kembali, ' + displayName + '!');
+    }
+
+    function clearSessionStorageAuth() {
+      try {
+        Object.keys(window.sessionStorage).forEach((k) => {
+          if (k.startsWith('sb-')) window.sessionStorage.removeItem(k);
+        });
+      } catch (_) {}
     }
 
     async function doLogout() {
@@ -1442,6 +1488,7 @@
       if (!ok) return;
 
       await sb.auth.signOut();
+      clearSessionStorageAuth();
       STATE.user = null;
       STATE.categories = [];
       STATE.transactions = [];
@@ -1459,6 +1506,8 @@
 
     async function seedDefaultCategoriesIfEmpty() {
       if (!STATE.user) return;
+      await ensureUserProfileRow(STATE.user);
+
       const { data: existing, error } = await sb
         .from('categories')
         .select('category_id')
@@ -1630,6 +1679,8 @@
         STATE.transactions = trxRes.data || [];
         STATE.categories = catRes.data || [];
         STATE.calendar_notes = noteRes.data || [];
+
+        initMonthYearDropdowns();
 
         const bal = computeBalancesFromTransactions(STATE.transactions);
         STATE.bank_balance = bal.bankBalance;
@@ -1821,6 +1872,9 @@
 
     async function handleSaveCalNote(e) {
       e.preventDefault();
+      if (!STATE.user) return showToast('error', 'Sesi tidak ditemukan. Silakan login ulang.');
+      await ensureUserProfileRow(STATE.user);
+
       const selDate = STATE.selectedCalDate || getTodayIso();
       const titleVal = document.getElementById('calNoteTitle').value.trim();
       const detailVal = document.getElementById('calNoteDetail').value.trim();
@@ -1889,6 +1943,7 @@
     }
 
     async function handleAddCategory() {
+      if (!STATE.user) return showToast('error', 'Sesi tidak ditemukan. Silakan login ulang.');
       const name = document.getElementById('newCatName').value.trim();
       const catType = document.getElementById('trxType').value === 'INCOME' ? 'INCOME' : 'EXPENSE';
       if (!name) return showToast('error', 'Nama kategori wajib diisi.');
@@ -1900,8 +1955,11 @@
       });
       if (!ok) return;
 
+      await ensureUserProfileRow(STATE.user);
+
+      const newId = genId('CAT');
       const { error } = await sb.from('categories').insert({
-        category_id: genId('CAT'),
+        category_id: newId,
         user_id: STATE.user.id,
         auth_user_id: STATE.user.id,
         name,
@@ -1909,10 +1967,12 @@
         is_active: true
       });
       if (error) return showToast('error', error.message);
+
       document.getElementById('newCatName').value = '';
       document.getElementById('addCatBox').classList.add('hidden');
       showToast('success', 'Kategori berhasil ditambahkan.');
-      refreshData();
+      await refreshData();
+      populateCategorySelect(newId);
     }
 
     async function handleDeleteSelectedCategory() {
@@ -1932,11 +1992,14 @@
       const { error } = await sb.from('categories').update({ is_active: false }).eq('category_id', catId);
       if (error) return showToast('error', error.message);
       showToast('success', 'Kategori berhasil dihapus.');
-      refreshData();
+      await refreshData();
+      populateCategorySelect();
     }
 
     async function handleSaveTrx(e) {
       e.preventDefault();
+      if (!STATE.user) return showToast('error', 'Sesi tidak ditemukan. Silakan login ulang.');
+
       const editId = document.getElementById('editTrxId').value;
       const trxDateVal = document.getElementById('trxDate').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(trxDateVal)) {
@@ -1947,6 +2010,9 @@
       const catObj = STATE.categories.find((c) => c.category_id === catId);
       const catName = catObj ? catObj.name : 'Umum';
       const amount = Number(document.getElementById('trxAmount').value);
+      if (!amount || amount <= 0) {
+        return showToast('error', 'Nominal transaksi harus lebih dari 0.');
+      }
 
       const ok = await openConfirmPopup({
         title: editId ? 'Perbarui Transaksi' : 'Simpan Transaksi',
@@ -1958,10 +2024,12 @@
       const btn = document.getElementById('btnSaveTrx');
       btn.disabled = true;
 
+      await ensureUserProfileRow(STATE.user);
+
       const payload = {
         type: document.getElementById('trxType').value,
         payment_method: document.getElementById('trxPaymentMethod').value,
-        category_id: catId,
+        category_id: catId || null,
         category_name: catName,
         amount: amount,
         trx_date: trxDateVal,
@@ -1996,6 +2064,7 @@
       document.getElementById('trxAmount').value = '';
       document.getElementById('trxDate').value = getTodayIso();
       document.getElementById('trxNote').value = '';
+      populateCategorySelect();
     }
 
     function startEditTrx(trxId) {
@@ -2050,7 +2119,7 @@
         if (methodFilter !== 'ALL' && (t.payment_method || 'BANK') !== methodFilter) return false;
         if (ySel !== 'ALL' && String(t.trx_date).slice(0, 4) !== ySel) return false;
         if (mSel !== 'ALL' && String(t.trx_date).slice(5, 7) !== mSel) return false;
-        if (searchFilter && ((t.category_name + ' ' + t.note).toLowerCase().indexOf(searchFilter) === -1)) return false;
+        if (searchFilter && ((t.category_name + ' ' + (t.note || '')).toLowerCase().indexOf(searchFilter) === -1)) return false;
         return true;
       });
 
@@ -2100,24 +2169,25 @@
     }
 
     window.addEventListener('pagehide', () => {
-  if (STATE.user) {
-    sb.auth.signOut();
-  }
-});
+      if (STATE.user) {
+        clearSessionStorageAuth();
+      }
+    });
 
-window.addEventListener('DOMContentLoaded', async () => {
-  initMonthYearDropdowns();
-  applyTheme(localStorage.getItem('SAKU_DARK') === '1');
-  const { data: { session } } = await sb.auth.getSession();
-  if (session && session.user) {
-    STATE.user = session.user;
-    await seedDefaultCategoriesIfEmpty();
-    enterApp();
-  } else {
-    document.getElementById('authSection').classList.remove('hidden');
-    document.getElementById('appSection').classList.add('hidden');
-  }
-});
+    window.addEventListener('DOMContentLoaded', async () => {
+      initMonthYearDropdowns();
+      applyTheme(localStorage.getItem('SAKU_DARK') === '1');
+      const { data: { session } } = await sb.auth.getSession();
+      if (session && session.user) {
+        STATE.user = session.user;
+        await ensureUserProfileRow(session.user);
+        await seedDefaultCategoriesIfEmpty();
+        enterApp();
+      } else {
+        document.getElementById('authSection').classList.remove('hidden');
+        document.getElementById('appSection').classList.add('hidden');
+      }
+    });
   
   </script>
 </body>
