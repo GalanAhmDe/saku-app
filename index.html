@@ -571,6 +571,7 @@
     button.brand { border:0; background:none; padding:0; font-family:inherit; cursor:pointer; }
     .cmd { padding:8px 11px; border-radius:10px; background:var(--bg-subtle); margin-bottom:6px; font-size:12.5px; }
     .cmd code { font-weight:800; display:block; }
+.trx-day { font-weight:800; font-size:13px; margin:12px 0 6px; break-after:avoid; }
     .icon-btn.edit:hover { background:#FBBF24; border-color:#FBBF24; color:#451A03; box-shadow:0 0 14px rgba(251,191,36,.45); }
     .icon-btn.del:hover { background:#EF4444; border-color:#EF4444; color:#FFFFFF; box-shadow:0 0 14px rgba(239,68,68,.4); }
     .b-cash { background:rgba(168,85,247,.15); color:#9333EA; }
@@ -1212,7 +1213,6 @@
               <button type="button" class="btn btn-primary" onclick="triggerPrintPdf(false)">PDF Kreatif</button>
               <button type="button" class="btn btn-secondary" onclick="triggerPrintPdf(true)">PDF Formal</button>
               <button type="button" class="icon-btn" title="Sembunyikan / tampilkan nominal di PDF" onclick="toggleReportMask()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-              <span id="pdfMaskLabel" style="font-size:12px;color:var(--text-muted);align-self:center;"></span>
             </div>
           </div>
         </div>
@@ -1249,7 +1249,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
             <div>
               <h2 style="margin:0;font-size:18px;">Bijak — Pembagian Dana</h2>
-              <div style="font-size:12.5px;color:var(--text-muted);">Dihitung dari transaksi Rekening saja (cash dan Pengalihan Harta tidak ikut), per bulan. Sisa pemasukan masuk Tabungan, lalu Dana darurat dan Investasi diisi penuh di akhir bulan.</div>
+              <div style="font-size:12.5px;color:var(--text-muted);">Dihitung dari transaksi Rekening dan Cash per bulan (Pengalihan Harta, Tarik Tunai, dan Setor Tunai tidak dihitung). Sisa pemasukan masuk Tabungan, lalu Dana darurat dan Investasi diisi penuh di akhir bulan.</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <button type="button" class="icon-btn" onclick="bijakShift(-1)" title="Bulan sebelumnya">‹</button>
@@ -1523,7 +1523,7 @@
               '<span class="trx-item-cat">' + escapeHtml(t.category_name) + '</span>' +
               formatTypeLabel(t.type) +
               formatMethodLabel(t.payment_method) +
-              '<span class="trx-item-date num">• ' + escapeHtml(t.trx_date) + '</span>' +
+              '<span class="trx-item-date num">• ' + escapeHtml(t.trx_date) + (t.trx_time ? ' • ' + escapeHtml(String(t.trx_time).slice(0, 5)) : '') + '</span>' +
             '</div>' +
             '<div class="trx-item-note">' + escapeHtml(t.note || 'Tanpa catatan') + '</div>' +
           '</div>' +
@@ -1792,7 +1792,45 @@
         listEl.innerHTML = '<div style="text-align:center;padding:18px;color:var(--text-muted);font-size:13px;">Belum ada data rincian pada filter ini.</div>';
         return;
       }
-      listEl.innerHTML = rows.map((r) => buildTrxCardHtml(r, true)).join('');
+      listEl.innerHTML = groupedTrxHtml(rows, 'det');
+    }
+
+    const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    function dayName(iso) { const p = String(iso).split('-').map(Number); return DAY_NAMES[new Date(p[0], p[1] - 1, p[2]).getDay()]; }
+    function dayLabel(iso) { const p = String(iso).split('-').map(Number); return dayName(iso) + ', ' + p[2] + ' ' + MONTH_OPTIONS[p[1] - 1].l + ' ' + p[0]; }
+    function nowTime() { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => ('0' + x).slice(-2)).join(':'); }
+    // Terbaru di atas: tanggal, lalu jam. Data lama tanpa jam berada di bawah transaksi bertanggal sama.
+    function trxSort(a, b) {
+      return String(b.trx_date).localeCompare(String(a.trx_date)) || String(b.trx_time || '').localeCompare(String(a.trx_time || '')) || String(b.trx_id).localeCompare(String(a.trx_id));
+    }
+
+    function toggleTrxGroup(scope, date) {
+      STATE.openTrx[scope + date] = !STATE.openTrx[scope + date];
+      if (scope === 'hist') renderHistoryCards(); else renderFullCategoryDetailCards();
+    }
+
+    // Satu tanggal dengan beberapa transaksi dijadikan dropdown. PDF: semua terbuka, dengan judul hari.
+    function groupedTrxHtml(rows, scope, pdf) {
+      const fmt = pdf ? fmtP : fmtM;
+      STATE.openTrx = STATE.openTrx || {};
+      const groups = [];
+      rows.forEach((t) => {
+        const g = groups[groups.length - 1];
+        if (g && g.date === t.trx_date) g.rows.push(t); else groups.push({ date: t.trx_date, rows: [t] });
+      });
+      return groups.map((g, idx) => {
+        const cards = g.rows.map((t) => buildTrxCardHtml(t, !pdf, pdf)).join('');
+        if (pdf) return '<div class="trx-day">' + dayLabel(g.date) + ' • ' + g.rows.length + ' transaksi</div>' + cards;
+        if (g.rows.length === 1) return cards;
+        const k = scope + g.date;
+        if (STATE.openTrx[k] === undefined) STATE.openTrx[k] = idx === 0;
+        const isOpen = STATE.openTrx[k];
+        const sum = (type) => g.rows.filter((t) => t.type === type).reduce((a, t) => a + Number(t.amount), 0);
+        return '<div class="nd-group"><div class="nd-head" onclick="toggleTrxGroup(\'' + scope + '\', \'' + escapeHtml(g.date) + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;transition:transform .2s;transform:rotate('+(isOpen?90:0)+'deg);"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+          '<div style="flex:1;min-width:0;"><div class="nd-date">' + dayLabel(g.date) + '<span class="nd-count">' + g.rows.length + ' transaksi</span></div>' +
+          (isOpen ? '' : '<div class="nd-sum">Masuk ' + fmt(sum('INCOME')) + ' • Keluar ' + fmt(sum('EXPENSE')) + '</div>') + '</div></div>' +
+          (isOpen ? '<div style="padding:0 8px 8px;">' + cards + '</div>' : '') + '</div>';
+      }).join('');
     }
 
     function fmtM(n) { return STATE.maskBalance ? 'Rp ****' : formatRp(n); }
@@ -1858,7 +1896,7 @@
         if (catRes.error) throw catRes.error;
         if (noteRes.error) throw noteRes.error;
 
-        STATE.transactions = trxRes.data || [];
+        STATE.transactions = (trxRes.data || []).slice().sort(trxSort);
         STATE.categories = catRes.data || [];
         STATE.calendar_notes = noteRes.data || [];
         STATE.bijak = (bjRes && bjRes.data && bjRes.data.config) || null;
@@ -2305,38 +2343,45 @@
         return showToast('error', 'Nominal transaksi harus lebih dari 0.');
       }
 
+      const typeVal = document.getElementById('trxType').value;
+      const methodVal = document.getElementById('trxPaymentMethod').value;
+      const transfer = isTransferCat(catName);
+      const verb = catName.toLowerCase() === 'tarik tunai' ? 'Tarik Tunai' : 'Setor Tunai';
+      const editing = editId ? STATE.transactions.find((x) => x.trx_id === editId) : null;
+      const partner = editing && transfer ? findTransferPartner(editing) : null;
       const ok = await openConfirmPopup({
         title: editId ? 'Perbarui Transaksi' : 'Simpan Transaksi',
-        message: (editId ? 'Simpan perubahan transaksi sebesar ' : 'Catat transaksi baru sebesar ') + formatRp(amount) + ' pada tanggal ' + trxDateVal + '?',
+        message: transfer && !editId
+          ? verb + ' sebesar ' + formatRp(amount) + ' pada tanggal ' + trxDateVal + '. Otomatis tercatat 2 transaksi: ' + (verb === 'Tarik Tunai' ? 'keluar dari Rekening dan masuk ke Cash.' : 'keluar dari Cash dan masuk ke Rekening.')
+          : (editId ? 'Simpan perubahan transaksi sebesar ' : 'Catat transaksi baru sebesar ') + formatRp(amount) + ' pada tanggal ' + trxDateVal + (partner ? '. Pasangannya ikut diperbarui.' : '?'),
         okText: editId ? 'Perbarui' : 'Simpan'
       });
       if (!ok) return;
 
       const btn = document.getElementById('btnSaveTrx');
       btn.disabled = true;
-
       await ensureUserProfileRow(STATE.user);
 
-      const payload = {
-        type: document.getElementById('trxType').value,
-        payment_method: document.getElementById('trxPaymentMethod').value,
-        category_id: catId || null,
-        category_name: catName,
-        amount: amount,
-        trx_date: trxDateVal,
-        note: document.getElementById('trxNote').value.trim()
-      };
-
+      const base = { amount: amount, trx_date: trxDateVal, note: document.getElementById('trxNote').value.trim() };
       let res;
       if (editId) {
-        res = await sb.from('transactions').update(payload).eq('trx_id', editId);
+        res = await sb.from('transactions').update({ type: typeVal, payment_method: methodVal, category_id: catId || null, category_name: catName, ...base }).eq('trx_id', editId);
+        if (!res.error && partner) res = await sb.from('transactions').update(base).eq('trx_id', partner.trx_id);
       } else {
-        res = await sb.from('transactions').insert({
-          trx_id: genId('TRX'),
-          user_id: STATE.user.id,
-          auth_user_id: STATE.user.id,
-          ...payload
-        });
+        let rows = [{ type: typeVal, payment_method: methodVal, category_id: catId || null, category_name: catName }];
+        if (transfer) {
+          const fromBank = verb === 'Tarik Tunai';
+          rows = [];
+          for (const p of [{ type: 'EXPENSE', payment_method: fromBank ? 'BANK' : 'CASH' }, { type: 'INCOME', payment_method: fromBank ? 'CASH' : 'BANK' }]) {
+            const c = STATE.categories.find((x) => x.type === p.type && x.name.toLowerCase() === catName.toLowerCase());
+            if (!c) { btn.disabled = false; return showToast('error', 'Kategori ' + verb + ' untuk ' + (p.type === 'INCOME' ? 'pemasukan' : 'pengeluaran') + ' belum ada. Buka menu Bijak, klik Rapikan otomatis.'); }
+            rows.push({ ...p, category_id: c.category_id, category_name: c.name });
+          }
+        }
+        const time = nowTime();
+        const ins = rows.map((x) => ({ trx_id: genId('TRX'), user_id: STATE.user.id, auth_user_id: STATE.user.id, trx_time: time, ...x, ...base }));
+        res = await sb.from('transactions').insert(ins);
+        if (res.error && /trx_time/i.test(res.error.message)) res = await sb.from('transactions').insert(ins.map(({ trx_time, ...x }) => x));
       }
 
       btn.disabled = false;
@@ -2376,17 +2421,21 @@
     }
 
     async function handleDeleteTrx(trxId) {
+      const t = STATE.transactions.find((x) => x.trx_id === trxId);
+      const partner = t ? findTransferPartner(t) : null;
       const ok = await openConfirmPopup({
         title: 'Hapus Transaksi',
-        message: 'Apakah Anda yakin ingin menghapus transaksi ini? Saldo Rekening/Cash akan disesuaikan ulang.',
+        message: partner
+          ? 'Transaksi ini bagian dari ' + t.category_name + '. Pasangannya (' + (partner.payment_method === 'CASH' ? 'Cash' : 'Rekening') + ') ikut dihapus. Lanjutkan?'
+          : 'Apakah Anda yakin ingin menghapus transaksi ini? Saldo Rekening/Cash akan disesuaikan ulang.',
         okText: 'Ya, Hapus',
         danger: true
       });
       if (!ok) return;
 
-      const { error } = await sb.from('transactions').delete().eq('trx_id', trxId);
+      const { error } = await sb.from('transactions').delete().in('trx_id', partner ? [trxId, partner.trx_id] : [trxId]);
       if (error) return showToast('error', error.message);
-      showToast('success', 'Transaksi berhasil dihapus.');
+      showToast('success', partner ? 'Kedua transaksi berhasil dihapus.' : 'Transaksi berhasil dihapus.');
       refreshData();
     }
 
@@ -2415,7 +2464,7 @@
       const m = document.getElementById('repMonthSel').value;
       const rows = STATE.transactions
         .filter((t) => (y === 'ALL' || t.trx_date.slice(0, 4) === y) && (m === 'ALL' || t.trx_date.slice(5, 7) === m))
-        .sort((a, b) => a.trx_date.localeCompare(b.trx_date));
+        .sort(trxSort);
       const total = { INCOME: 0, EXPENSE: 0 };
       const cats = {};
       rows.forEach((t) => {
@@ -2433,8 +2482,8 @@
           ['Selisih periode', fmtP(total.INCOME - total.EXPENSE)], ['Saldo rekening saat ini', fmtP(STATE.bank_balance)],
           ['Saldo cash saat ini', fmtP(STATE.cash_balance)], ['Total aset saat ini', fmtP(STATE.total_asset)]]) +
         bijakFormalHtml(table) + '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), fmtP(cats[k])])) +
-        '<h3>Rincian Transaksi</h3>' + table(['No', 'Tanggal', 'Jenis', 'Kategori', 'Sumber', 'Catatan', 'Jumlah'],
-          rows.map((t, i) => [i + 1, t.trx_date, t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', fmtP(t.amount)])) + '<p class="fr-foot">Dokumen ini dibuat otomatis oleh aplikasi SAKU.</p>';
+        '<h3>Rincian Transaksi</h3>' + table(['No', 'Hari, Tanggal', 'Jam', 'Jenis', 'Kategori', 'Sumber', 'Catatan', 'Jumlah'],
+          rows.map((t, i) => [i + 1, dayName(t.trx_date) + ', ' + t.trx_date, (t.trx_time || '-').slice(0, 5), t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', fmtP(t.amount)])) + '<p class="fr-foot">Dokumen ini dibuat otomatis oleh aplikasi SAKU.</p>';
     }
 
     function goHome() {
@@ -2529,13 +2578,20 @@
         return;
       }
 
-      listEl.innerHTML = rows.map((t) => buildTrxCardHtml(t, true)).join('');
+      listEl.innerHTML = groupedTrxHtml(rows, 'hist');
     }
 
     // =========================================================================
     // BIJAK: pembagian dana per bulan
     // =========================================================================
     const PENGALIHAN = 'pengalihan harta';
+    const isExcludedCat = (n) => [PENGALIHAN, 'tarik tunai', 'setor tunai'].indexOf(String(n).toLowerCase()) >= 0;
+    function isTransferCat(n) { return ['tarik tunai', 'setor tunai'].indexOf(String(n).toLowerCase()) >= 0; }
+    function findTransferPartner(t) {
+      if (!isTransferCat(t.category_name)) return null;
+      return STATE.transactions.find((o) => o.trx_id !== t.trx_id && o.category_name === t.category_name && o.type !== t.type &&
+        o.trx_date === t.trx_date && Number(o.amount) === Number(t.amount) && o.payment_method !== t.payment_method && (o.trx_time || '') === (t.trx_time || '')) || null;
+    }
     const BIJAK_DEFAULT = [
       { key: 'kebutuhan', name: 'Kebutuhan pokok', kind: 'limit', pct: 20, cats: ['Makan & Minum', 'Bensin', 'Tagihan'] },
       { key: 'orangtua', name: 'Orang Tua', kind: 'limit', pct: 10, cats: ['Orang Tua'] },
@@ -2561,7 +2617,7 @@
     // lalu Dana darurat dan Investasi diisi penuh (darurat dulu) dari sisa tersebut.
     function bijakCalc(ym) {
       const cfg = STATE.bijak;
-      const tx = STATE.transactions.filter((t) => String(t.trx_date).indexOf(ym) === 0 && t.payment_method === 'BANK' && String(t.category_name).toLowerCase() !== PENGALIHAN);
+      const tx = STATE.transactions.filter((t) => String(t.trx_date).indexOf(ym) === 0 && !isExcludedCat(t.category_name));
       const income = tx.filter((t) => t.type === 'INCOME').reduce((a, t) => a + Number(t.amount), 0);
       const spentBy = {};
       let unmapped = 0;
@@ -2624,28 +2680,93 @@
       if (!body) return;
       const ym = bjYm();
       document.getElementById('bjLabel').textContent = bjLabelYm(ym);
+      const h = bijakHealth();
+      const bar = (h.dups.length || h.missing.length)
+        ? '<div class="card" style="border-color:var(--amber);"><div style="font-size:13px;margin-bottom:8px;">' +
+          (h.dups.length ? 'Ada ' + h.dups.length + ' kategori ganda (mis. ' + escapeHtml(h.dups[0][0].name) + '). ' : '') +
+          (h.missing.length ? 'Kategori Tarik Tunai / Setor Tunai belum lengkap.' : '') +
+          '</div><button type="button" class="btn btn-primary" onclick="fixCategories()">Rapikan otomatis</button></div>'
+        : '';
       if (!STATE.bijak) {
-        body.innerHTML = '<div class="card"><p style="margin:0 0 10px;font-size:13.5px;">Bijak membagi pemasukan bulanan ke 8 kantong (kebutuhan, orang tua, beli barang, dana main, berbagi, dana darurat, investasi, tabungan). Mengaktifkannya membuat kategori yang belum ada: Hiburan, Nongkrong, Traktir, Sedekah, Hadiah, Dana Darurat, Investasi, Peralatan Kamera, Tabungan.</p><button type="button" class="btn btn-primary" onclick="activateBijak()">Aktifkan Bijak</button></div>';
+        body.innerHTML = bar + '<div class="card"><p style="margin:0 0 10px;font-size:13.5px;">Bijak membagi pemasukan bulanan ke 8 kantong (kebutuhan, orang tua, beli barang, dana main, berbagi, dana darurat, investasi, tabungan). Mengaktifkannya membuat kategori yang belum ada: Hiburan, Nongkrong, Traktir, Sedekah, Hadiah, Dana Darurat, Investasi, Peralatan Kamera, Tabungan.</p><button type="button" class="btn btn-primary" onclick="activateBijak()">Aktifkan Bijak</button></div>';
         return;
       }
       const c = bijakCalc(ym);
-      body.innerHTML = '<div class="card"><div style="display:flex;gap:22px;flex-wrap:wrap;font-size:13px;">' +
-        '<div><div class="label-muted">Pemasukan Rekening</div><div class="num c-green" style="font-weight:800;">' + fmtM(c.income) + '</div></div>' +
-        '<div><div class="label-muted">Pengeluaran Rekening</div><div class="num c-red" style="font-weight:800;">' + fmtM(c.spentAll) + '</div></div>' +
+      body.innerHTML = bar + '<div class="card"><div style="display:flex;gap:22px;flex-wrap:wrap;font-size:13px;">' +
+        '<div><div class="label-muted">Pemasukan</div><div class="num c-green" style="font-weight:800;">' + fmtM(c.income) + '</div></div>' +
+        '<div><div class="label-muted">Pengeluaran</div><div class="num c-red" style="font-weight:800;">' + fmtM(c.spentAll) + '</div></div>' +
         (c.unmapped > 0 ? '<div><div class="label-muted">Belum dikelompokkan</div><div class="num" style="font-weight:800;color:var(--amber);">' + fmtM(c.unmapped) + '</div></div>' : '') +
         '</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + (c.ongoing ? 'Bulan berjalan: Dana darurat dan Investasi ditampilkan sebagai perkiraan terisi penuh di akhir bulan. ' : '') + (c.unmapped > 0 ? 'Ada pengeluaran yang belum masuk kantong, atur lewat tombol Atur.' : '') + '</div></div>' +
         bijakCardsHtml(c, fmtM);
     }
 
-    async function ensureCategory(name) {
-      const f = STATE.categories.find((c) => c.type === 'EXPENSE' && c.name.toLowerCase() === name.toLowerCase());
-      if (f) return f.category_id;
+    // Memakai daftar terbaru dari database agar tidak membuat kategori ganda
+    async function freshCats() {
+      const { data } = await sb.from('categories').select('*').eq('user_id', STATE.user.id);
+      return data || [];
+    }
+
+    async function ensureCategory(name, type, pool) {
+      const low = name.toLowerCase();
+      const act = pool.find((c) => c.type === type && c.name.toLowerCase() === low && c.is_active !== false);
+      if (act) return act.category_id;
       const uid = STATE.user.id;
-      const ins = await sb.from('categories').insert({ category_id: genId('CAT'), user_id: uid, auth_user_id: uid, name, type: 'EXPENSE', is_active: true }).select().single();
-      if (!ins.error) return ins.data.category_id;
-      const up = await sb.from('categories').update({ is_active: true }).eq('user_id', uid).eq('type', 'EXPENSE').ilike('name', name).select().single();
-      if (up.error) throw ins.error;
-      return up.data.category_id;
+      const old = pool.find((c) => c.type === type && c.name.toLowerCase() === low);
+      if (old) {
+        const up = await sb.from('categories').update({ is_active: true }).eq('category_id', old.category_id);
+        if (up.error) throw up.error;
+        old.is_active = true;
+        return old.category_id;
+      }
+      const ins = await sb.from('categories').insert({ category_id: genId('CAT'), user_id: uid, auth_user_id: uid, name, type, is_active: true }).select().single();
+      if (ins.error) throw ins.error;
+      pool.push(ins.data);
+      return ins.data.category_id;
+    }
+
+    function bijakHealth() {
+      const seen = {};
+      STATE.categories.forEach((c) => { const k = c.type + '|' + c.name.toLowerCase(); (seen[k] = seen[k] || []).push(c); });
+      const dups = Object.values(seen).filter((g) => g.length > 1);
+      const missing = [];
+      ['Tarik Tunai', 'Setor Tunai'].forEach((n) => ['EXPENSE', 'INCOME'].forEach((ty) => {
+        if (!seen[ty + '|' + n.toLowerCase()]) missing.push({ name: n, type: ty });
+      }));
+      return { dups, missing };
+    }
+
+    async function fixCategories() {
+      const h = bijakHealth();
+      const ok = await openConfirmPopup({
+        title: 'Rapikan Kategori',
+        message: (h.dups.length ? h.dups.length + ' kategori ganda akan digabung (transaksinya dipindah ke satu kategori). ' : '') + (h.missing.length ? 'Kategori Tarik Tunai dan Setor Tunai yang belum ada akan dibuat. ' : '') + 'Lanjutkan?',
+        okText: 'Rapikan'
+      });
+      if (!ok) return;
+      try {
+        const cfg = STATE.bijak ? JSON.parse(JSON.stringify(STATE.bijak)) : null;
+        const used = (id) => STATE.transactions.filter((t) => t.category_id === id).length;
+        for (const g of h.dups) {
+          const keeper = g.slice().sort((a, b) => used(b.category_id) - used(a.category_id) || (cfg && cfg.map[b.category_id] ? 1 : 0) - (cfg && cfg.map[a.category_id] ? 1 : 0))[0];
+          for (const c of g) {
+            if (c === keeper) continue;
+            if (used(c.category_id)) {
+              const mv = await sb.from('transactions').update({ category_id: keeper.category_id, category_name: keeper.name }).eq('user_id', STATE.user.id).eq('category_id', c.category_id);
+              if (mv.error) throw mv.error;
+            }
+            if (cfg && cfg.map[c.category_id]) { if (!cfg.map[keeper.category_id]) cfg.map[keeper.category_id] = cfg.map[c.category_id]; delete cfg.map[c.category_id]; }
+            const off = await sb.from('categories').update({ is_active: false }).eq('category_id', c.category_id);
+            if (off.error) throw off.error;
+          }
+        }
+        const pool = await freshCats();
+        for (const m of h.missing) await ensureCategory(m.name, m.type, pool);
+        if (cfg) await saveBijak(cfg);
+        showToast('success', 'Kategori sudah dirapikan.');
+        await refreshData();
+      } catch (e) {
+        showToast('error', e.message || String(e));
+      }
     }
 
     async function saveBijak(cfg) {
@@ -2662,7 +2783,9 @@
       if (!ok) return;
       try {
         const map = {};
-        for (const p of BIJAK_DEFAULT) for (const name of p.cats) map[await ensureCategory(name)] = p.key;
+        const pool = await freshCats();
+        for (const p of BIJAK_DEFAULT) for (const name of p.cats) map[await ensureCategory(name, 'EXPENSE', pool)] = p.key;
+        for (const n of ['Tarik Tunai', 'Setor Tunai']) for (const ty of ['EXPENSE', 'INCOME']) await ensureCategory(n, ty, pool);
         await saveBijak({ pockets: BIJAK_DEFAULT.map((p) => ({ key: p.key, name: p.name, kind: p.kind, pct: p.pct })), map });
         showToast('success', 'Bijak aktif.');
         await refreshData();
@@ -2674,7 +2797,7 @@
     function openBijakSettings() {
       if (!STATE.bijak) return showToast('error', 'Aktifkan Bijak terlebih dahulu.');
       const cfg = STATE.bijak;
-      const cats = STATE.categories.filter((c) => c.type === 'EXPENSE' && c.name.toLowerCase() !== PENGALIHAN).sort((a, b) => a.name.localeCompare(b.name));
+      const cats = STATE.categories.filter((c) => c.type === 'EXPENSE' && !isExcludedCat(c.name)).sort((a, b) => a.name.localeCompare(b.name));
       const opts = (sel) => '<option value="">Tidak dikelompokkan</option>' + cfg.pockets.map((p) => '<option value="' + p.key + '"' + (sel === p.key ? ' selected' : '') + '>' + escapeHtml(p.name) + '</option>').join('');
       document.getElementById('bjSettingsBody').innerHTML = '<div style="font-weight:800;font-size:13px;margin-bottom:6px;">Persentase dari pemasukan</div>' +
         cfg.pockets.map((p) => '<div class="bj-row"><span>' + escapeHtml(p.name) + ' <small>(' + (p.kind === 'limit' ? 'batas' : 'target') + ')</small></span><input type="number" min="0" max="100" step="1" id="bjPct_' + p.key + '" value="' + p.pct + '" oninput="bijakTotal()" /></div>').join('') +
@@ -2721,7 +2844,7 @@
       const info = bijakReportInfo();
       const c = bijakCalc(info.ym);
       el.innerHTML = '<h3 style="margin:0 0 4px;font-size:15px;">Rencana Bijak — ' + bjLabelYm(info.ym) + '</h3>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening saja, tanpa Pengalihan Harta), pengeluaran ' + fmtP(c.spentAll) + '.' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening + Cash, tanpa Pengalihan Harta dan Tarik/Setor Tunai), pengeluaran ' + fmtP(c.spentAll) + '.' +
         (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi Bijak menampilkan bulan ini.') + '</div>' + bijakCardsHtml(c, fmtP);
     }
 
@@ -2729,7 +2852,7 @@
       if (!STATE.bijak) return '';
       const info = bijakReportInfo();
       const c = bijakCalc(info.ym);
-      return '<h3>Rencana Bijak - ' + bjLabelYm(info.ym) + '</h3><p class="fr-meta">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening saja, tanpa Pengalihan Harta), pengeluaran ' + fmtP(c.spentAll) + '.' +
+      return '<h3>Rencana Bijak - ' + bjLabelYm(info.ym) + '</h3><p class="fr-meta">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening + Cash, tanpa Pengalihan Harta dan Tarik/Setor Tunai), pengeluaran ' + fmtP(c.spentAll) + '.' +
         (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi ditampilkan bulan ini.') + '</p>' +
         table(['Kantong', 'Jenis', 'Porsi', 'Batas / Target', 'Terpakai / Terkumpul', 'Status'], c.pockets.map((p) =>
           [p.name, p.kind === 'limit' ? 'Batas' : 'Target', p.pct + '%', fmtP(p.limit), fmtP(p.spent), bijakLabel(p, fmtP)]));
@@ -2762,7 +2885,6 @@
       document.getElementById('repBankCash').textContent = fmtP(STATE.bank_balance) + ' / ' + fmtP(STATE.cash_balance);
       document.getElementById('repAsset').textContent = fmtP(STATE.total_asset);
       renderReportBijak();
-      document.getElementById('pdfMaskLabel').textContent = STATE.pdfMask ? 'Nominal di PDF: disembunyikan' : 'Nominal di PDF: tampil';
 
       const listEl = document.getElementById('reportCardList');
       if (!filtered.length) {
@@ -2770,7 +2892,7 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map((t) => buildTrxCardHtml(t, false, true)).join('');
+      listEl.innerHTML = groupedTrxHtml(filtered, 'rep', true);
     }
 
     window.addEventListener('pagehide', () => {
