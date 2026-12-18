@@ -571,6 +571,25 @@
     button.brand { border:0; background:none; padding:0; font-family:inherit; cursor:pointer; }
     .cmd { padding:8px 11px; border-radius:10px; background:var(--bg-subtle); margin-bottom:6px; font-size:12.5px; }
     .cmd code { font-weight:800; display:block; }
+    .icon-btn.edit:hover { background:#FBBF24; border-color:#FBBF24; color:#451A03; box-shadow:0 0 14px rgba(251,191,36,.45); }
+    .icon-btn.del:hover { background:#EF4444; border-color:#EF4444; color:#FFFFFF; box-shadow:0 0 14px rgba(239,68,68,.4); }
+    .b-cash { background:rgba(168,85,247,.15); color:#9333EA; }
+    body.dark .b-cash { color:#C084FC; }
+    .bj-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+    .bj-card { border:1px solid var(--border); background:var(--bg-subtle); border-radius:14px; padding:12px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .bj-top { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+    .bj-sub { font-size:12px; opacity:.8; margin:2px 0 8px; }
+    .bj-bar { height:8px; border-radius:99px; background:rgba(0,0,0,.12); overflow:hidden; margin-bottom:8px; }
+    .bj-bar i { display:block; height:100%; background:#16A34A; border-radius:99px; }
+    .bj-warn { background:#FEF3C7; border-color:#F59E0B; color:#78350F; }
+    .bj-warn .bj-bar i { background:#F59E0B; }
+    .bj-over, .bj-full { background:#DC2626; border-color:#DC2626; color:#FFFFFF; }
+    .bj-done { background:#16A34A; border-color:#16A34A; color:#FFFFFF; }
+    .bj-over .bj-bar, .bj-full .bj-bar, .bj-done .bj-bar { background:rgba(255,255,255,.3); }
+    .bj-over .bj-bar i, .bj-full .bj-bar i, .bj-done .bj-bar i { background:#FFFFFF; }
+    .bj-row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; }
+    .bj-row input { width:80px; } .bj-row select { max-width:190px; }
+    #printableReport { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     @media print {
       body.print-formal > * { display:none !important; }
       body.print-formal, body.print-formal #formalReport { display:block !important; background:#fff; color:#000; }
@@ -597,6 +616,17 @@
 <body>
 
   <div id="toastStack" class="toast-stack no-print"></div>
+
+  <div id="bijakSettingsModal" class="modal-backdrop hidden no-print" style="z-index:90;" onclick="if(event.target===this)closeBijakSettings()">
+    <div class="modal-card" style="max-width:480px;max-height:88vh;overflow:auto;">
+      <h3 style="margin:0 0 10px;font-size:17px;font-weight:800;">Atur Bijak</h3>
+      <div id="bjSettingsBody"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeBijakSettings()">Batal</button>
+        <button type="button" class="btn btn-primary" onclick="saveBijakSettings()">Simpan</button>
+      </div>
+    </div>
+  </div>
 
   <div id="noteEditModal" class="modal-backdrop hidden no-print" style="z-index:90;" onclick="if(event.target===this)closeNoteEdit()">
     <div class="modal-card" style="max-width:440px;">
@@ -768,6 +798,10 @@
         <span>Riwayat</span>
       </button>
 
+      <button type="button" id="navBijak" class="rail-btn" onclick="showPage('bijak')" title="Bijak">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+        <span>Bijak</span>
+      </button>
       <button type="button" id="navReport" class="rail-btn" onclick="showPage('report')" title="Laporan PDF">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -1180,7 +1214,7 @@
         </div>
 
         <div class="card" id="printableReport">
-          <h2 style="margin:0 0 4px;font-size:19px;font-weight:800;">Laporan Keuangan — SAKU</h2>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="8" fill="#16A34A"></rect><g transform="translate(5 5)" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></g></svg><div><div style="font-size:18px;font-weight:800;line-height:1.1;">SAKU</div><div style="font-size:11.5px;color:var(--text-muted);">Aplikasi Manajemen Uang</div></div><div style="margin-left:auto;font-size:17px;font-weight:800;">Laporan Keuangan</div></div>
           <div id="reportMeta" style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;"></div>
 
           <div class="grid-4">
@@ -1202,8 +1236,27 @@
             </div>
           </div>
 
+          <div id="reportBijak" style="margin-bottom:14px;"></div>
           <div id="reportCardList" class="trx-card-list"></div>
         </div>
+      </section>
+      <section id="pageBijak" class="hidden anim-enter">
+        <div class="card">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div>
+              <h2 style="margin:0;font-size:18px;">Bijak — Pembagian Dana</h2>
+              <div style="font-size:12.5px;color:var(--text-muted);">Batas dihitung dari pemasukan bulan terpilih (tanpa Pengalihan Harta) dan dihitung ulang tiap bulan.</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="icon-btn" onclick="bijakShift(-1)" title="Bulan sebelumnya">‹</button>
+              <span id="bjLabel" style="font-weight:800;min-width:118px;text-align:center;"></span>
+              <button type="button" class="icon-btn" onclick="bijakShift(1)" title="Bulan berikutnya">›</button>
+              <button type="button" class="icon-btn" title="Sembunyikan / tampilkan nominal" onclick="toggleMaskBalance()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+              <button type="button" class="btn btn-secondary" onclick="openBijakSettings()">Atur</button>
+            </div>
+          </div>
+        </div>
+        <div id="bjBody"></div>
       </section>
       <section id="pageBot" class="hidden anim-enter">
         <div class="card">
@@ -1252,7 +1305,8 @@
       calendar: 'Kalender & Notes',
       history: 'Riwayat Transaksi',
       report: 'Laporan PDF',
-      bot: 'Bot WhatsApp'
+      bot: 'Bot WhatsApp',
+      bijak: 'Bijak'
     };
 
     let STATE = {
@@ -1444,17 +1498,17 @@
     }
 
     function formatMethodLabel(m) {
-      return m === 'CASH' ? '<span class="badge b-pay">Cash</span>' : '<span class="badge b-pay">Rekening</span>';
+      return m === 'CASH' ? '<span class="badge b-cash">Cash</span>' : '<span class="badge b-pay">Rekening</span>';
     }
 
-    function buildTrxCardHtml(t, showActions) {
+    function buildTrxCardHtml(t, showActions, raw) {
       const amtColor = t.type === 'INCOME' ? 'c-green' : 'c-red';
       const prefix = t.type === 'INCOME' ? '+ ' : '- ';
       const safeId = escapeHtml(t.trx_id);
       const actionsHtml = showActions
         ? '<div class="trx-item-actions no-print">' +
-            '<button type="button" class="btn btn-edit-sm" onclick="startEditTrx(\'' + safeId + '\')">Edit</button>' +
-            '<button type="button" class="btn btn-danger-sm" onclick="handleDeleteTrx(\'' + safeId + '\')">Hapus</button>' +
+            '<button type="button" class="icon-btn edit" style="width:30px;height:30px;" title="Edit" onclick="startEditTrx(\'' + safeId + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>' +
+            '<button type="button" class="icon-btn del" style="width:30px;height:30px;" title="Hapus" onclick="handleDeleteTrx(\'' + safeId + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></button>' +
           '</div>'
         : '';
 
@@ -1470,7 +1524,7 @@
             '<div class="trx-item-note">' + escapeHtml(t.note || 'Tanpa catatan') + '</div>' +
           '</div>' +
           '<div class="trx-item-right">' +
-            '<span class="trx-item-amount num ' + amtColor + '">' + prefix + fmtM(t.amount) + '</span>' +
+            '<span class="trx-item-amount num ' + amtColor + '">' + prefix + (raw ? formatRp : fmtM)(t.amount) + '</span>' +
             actionsHtml +
           '</div>' +
         '</div>'
@@ -1659,7 +1713,7 @@
 
     function showPage(page) {
       document.getElementById('glassRail').classList.remove('open');
-      const allPages = ['dashboard', 'categoryDetail', 'transaction', 'calendar', 'history', 'report', 'bot'];
+      const allPages = ['dashboard', 'categoryDetail', 'transaction', 'calendar', 'history', 'report', 'bot', 'bijak'];
       allPages.forEach((p) => {
         const sec = document.getElementById('page' + p.charAt(0).toUpperCase() + p.slice(1));
         const isTarget = p === page;
@@ -1678,6 +1732,7 @@
       if (page === 'history') renderHistoryCards();
       if (page === 'report') renderReport();
       if (page === 'bot') loadWaStatus();
+      if (page === 'bijak') renderBijak();
     }
 
     function openCategoryTablePage(trxType, catName) {
@@ -1746,6 +1801,7 @@
       renderCashFlow();
       renderDashboardRecentTrx();
       renderHistoryCards();
+      renderBijak();
       if (!document.getElementById('pageCategoryDetail').classList.contains('hidden')) {
         populateCategoryDetailFilterOptions(document.getElementById('catDetailNameSel').value);
         renderFullCategoryDetailCards();
@@ -1781,10 +1837,11 @@
     async function refreshData() {
       if (!STATE.user) return;
       try {
-        const [trxRes, catRes, noteRes] = await Promise.all([
+        const [trxRes, catRes, noteRes, bjRes] = await Promise.all([
           sb.from('transactions').select('*').order('trx_date', { ascending: false }),
           sb.from('categories').select('*').eq('is_active', true),
-          sb.from('calendar_notes').select('*')
+          sb.from('calendar_notes').select('*'),
+          sb.from('bijak_settings').select('config').maybeSingle()
         ]);
 
         if (trxRes.error) throw trxRes.error;
@@ -1794,6 +1851,7 @@
         STATE.transactions = trxRes.data || [];
         STATE.categories = catRes.data || [];
         STATE.calendar_notes = noteRes.data || [];
+        STATE.bijak = (bjRes && bjRes.data && bjRes.data.config) || null;
 
         initMonthYearDropdowns();
 
@@ -1814,6 +1872,7 @@
         populateCategorySelect();
         renderHistoryCards();
         renderReport();
+        renderBijak();
         if (!document.getElementById('pageCategoryDetail').classList.contains('hidden')) {
           populateCategoryDetailFilterOptions(document.getElementById('catDetailNameSel').value);
           renderFullCategoryDetailCards();
@@ -1995,7 +2054,8 @@
       const groups = {};
       monthNotes.forEach((n) => { (groups[n.note_date] = groups[n.note_date] || []).push(n); });
       const open = STATE.openNoteDates || {};
-      const ib = 'class="icon-btn" style="width:28px;height:28px;flex:none;"';
+      const ibE = 'class="icon-btn edit" style="width:28px;height:28px;flex:none;"';
+      const ibD = 'class="icon-btn del" style="width:28px;height:28px;flex:none;"';
       listEl.innerHTML = Object.keys(groups).sort().map((date) => {
         const g = groups[date];
         const isOpen = Boolean(open[date]);
@@ -2003,7 +2063,7 @@
         const head = '<div class="nd-head" onclick="toggleNoteGroup(\'' + d + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;transition:transform .2s;transform:rotate('+(isOpen?90:0)+'deg);"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
           '<div style="flex:1;min-width:0;"><div class="nd-date">' + d + '<span class="nd-count">' + g.length + ' catatan</span></div>' +
           (isOpen ? '' : '<div class="nd-sum">' + escapeHtml(g.map((n) => n.title || 'Catatan').join(', ')) + '</div>') + '</div>' +
-          (isOpen ? '' : '<button type="button" ' + ib + ' title="Hapus semua catatan tanggal ini" onclick="event.stopPropagation();handleDeleteNotesByDate(\'' + d + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></button>') +
+          (isOpen ? '' : '<button type="button" ' + ibD + ' title="Hapus semua catatan tanggal ini" onclick="event.stopPropagation();handleDeleteNotesByDate(\'' + d + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></button>') +
         '</div>';
         const body = isOpen ? g.map((n) => {
           const id = escapeHtml(n.note_id);
@@ -2011,8 +2071,8 @@
             (n.remind_at ? '<span class="time-pill">' + hm(n) + '</span>' : '<span class="time-pill off">Tanpa jam</span>') +
             '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;">' + escapeHtml(n.title || 'Catatan') + '</div>' +
             (n.detail ? '<div style="font-size:12px;color:var(--text-muted);">' + escapeHtml(n.detail) + '</div>' : '') + '</div>' +
-            (n.note_date >= today ? '<button type="button" ' + ib + ' title="Edit" onclick="editCalNote(\'' + id + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>' : '') +
-            '<button type="button" ' + ib + ' title="Hapus" onclick="handleDeleteCalNote(\'' + id + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></button>' +
+            (n.note_date >= today ? '<button type="button" ' + ibE + ' title="Edit" onclick="editCalNote(\'' + id + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>' : '') +
+            '<button type="button" ' + ibD + ' title="Hapus" onclick="handleDeleteCalNote(\'' + id + '\')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></button>' +
           '</div>';
         }).join('') : '';
         return '<div class="nd-group">' + head + body + '</div>';
@@ -2355,7 +2415,7 @@
           ['Total pemasukan', formatRp(total.INCOME)], ['Total pengeluaran', formatRp(total.EXPENSE)],
           ['Selisih periode', formatRp(total.INCOME - total.EXPENSE)], ['Saldo rekening saat ini', formatRp(STATE.bank_balance)],
           ['Saldo cash saat ini', formatRp(STATE.cash_balance)], ['Total aset saat ini', formatRp(STATE.total_asset)]]) +
-        '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), formatRp(cats[k])])) +
+        bijakFormalHtml(table) + '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), formatRp(cats[k])])) +
         '<h3>Rincian Transaksi</h3>' + table(['No', 'Tanggal', 'Jenis', 'Kategori', 'Sumber', 'Catatan', 'Jumlah'],
           rows.map((t, i) => [i + 1, t.trx_date, t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', formatRp(t.amount)])) + '<p class="fr-foot">Dokumen ini dibuat otomatis oleh aplikasi SAKU.</p>';
     }
@@ -2455,6 +2515,189 @@
       listEl.innerHTML = rows.map((t) => buildTrxCardHtml(t, true)).join('');
     }
 
+    // =========================================================================
+    // BIJAK: pembagian dana per bulan
+    // =========================================================================
+    const PENGALIHAN = 'pengalihan harta';
+    const BIJAK_DEFAULT = [
+      { key: 'kebutuhan', name: 'Kebutuhan pokok', kind: 'limit', pct: 20, cats: ['Makan & Minum', 'Bensin', 'Tagihan'] },
+      { key: 'orangtua', name: 'Orang Tua', kind: 'limit', pct: 10, cats: ['Orang Tua'] },
+      { key: 'barang', name: 'Beli barang', kind: 'limit', pct: 10, cats: ['Belanja'] },
+      { key: 'main', name: 'Dana main', kind: 'limit', pct: 10, cats: ['Hiburan', 'Nongkrong'] },
+      { key: 'berbagi', name: 'Berbagi', kind: 'limit', pct: 5, cats: ['Traktir', 'Sedekah', 'Hadiah'] },
+      { key: 'darurat', name: 'Dana darurat', kind: 'target', pct: 10, cats: ['Dana Darurat'] },
+      { key: 'investasi', name: 'Investasi', kind: 'target', pct: 10, cats: ['Investasi', 'Peralatan Kamera'] },
+      { key: 'tabungan', name: 'Tabungan', kind: 'target', pct: 25, cats: ['Tabungan'] }
+    ];
+
+    function bjYm() { return STATE.bijakYm || getTodayIso().slice(0, 7); }
+    function bjLabelYm(ym) { return MONTH_OPTIONS[Number(ym.slice(5, 7)) - 1].l + ' ' + ym.slice(0, 4); }
+
+    function bijakShift(n) {
+      const [y, m] = bjYm().split('-').map(Number);
+      const d = new Date(y, m - 1 + n, 1);
+      STATE.bijakYm = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+      renderBijak();
+    }
+
+    // Batas dihitung dari pemasukan bulan itu, bukan dari saldo, jadi tidak menyusut berulang.
+    function bijakCalc(ym) {
+      const cfg = STATE.bijak;
+      const tx = STATE.transactions.filter((t) => String(t.trx_date).indexOf(ym) === 0 && String(t.category_name).toLowerCase() !== PENGALIHAN);
+      const income = tx.filter((t) => t.type === 'INCOME').reduce((a, t) => a + Number(t.amount), 0);
+      const spentBy = {};
+      let unmapped = 0;
+      let spentAll = 0;
+      tx.filter((t) => t.type === 'EXPENSE').forEach((t) => {
+        const a = Number(t.amount);
+        spentAll += a;
+        const k = cfg.map[t.category_id];
+        if (k) spentBy[k] = (spentBy[k] || 0) + a; else unmapped += a;
+      });
+      const pockets = cfg.pockets.map((p) => {
+        const limit = Math.round(income * p.pct / 100);
+        const spent = spentBy[p.key] || 0;
+        let state = 'ok';
+        if (income <= 0) state = 'none';
+        else if (p.kind === 'target') state = spent >= limit && limit > 0 ? 'done' : 'ok';
+        else if (spent > limit) state = 'over';
+        else if (spent === limit && limit > 0) state = 'full';
+        else if (limit > 0 && spent / limit >= 0.8) state = 'warn';
+        return { ...p, limit, spent, state, ratio: limit > 0 ? spent / limit : (spent > 0 ? 1 : 0) };
+      });
+      return { income, spentAll, unmapped, pockets };
+    }
+
+    function bijakLabel(p, fmt) {
+      return { over: 'Melebihi ' + fmt(p.spent - p.limit), full: 'Penuh', warn: 'Hampir penuh', done: 'Tercapai', none: 'Belum ada pemasukan',
+        ok: (p.kind === 'limit' ? 'Sisa ' : 'Kurang ') + fmt(p.limit - p.spent) }[p.state];
+    }
+
+    function bijakCardsHtml(c, fmt) {
+      return '<div class="bj-grid">' + c.pockets.map((p) =>
+        '<div class="bj-card bj-' + p.state + '">' +
+          '<div class="bj-top"><b>' + escapeHtml(p.name) + '</b><span>' + p.pct + '%</span></div>' +
+          '<div class="bj-sub">' + (p.kind === 'limit' ? 'Batas ' : 'Target ') + fmt(p.limit) + '</div>' +
+          '<div class="bj-bar"><i style="width:' + Math.min(100, Math.round(p.ratio * 100)) + '%"></i></div>' +
+          '<div class="bj-top"><span>' + (p.kind === 'limit' ? 'Terpakai ' : 'Terkumpul ') + fmt(p.spent) + '</span><b>' + escapeHtml(bijakLabel(p, fmt)) + '</b></div>' +
+        '</div>').join('') + '</div>';
+    }
+
+    function renderBijak() {
+      const body = document.getElementById('bjBody');
+      if (!body) return;
+      const ym = bjYm();
+      document.getElementById('bjLabel').textContent = bjLabelYm(ym);
+      if (!STATE.bijak) {
+        body.innerHTML = '<div class="card"><p style="margin:0 0 10px;font-size:13.5px;">Bijak membagi pemasukan bulanan ke 8 kantong (kebutuhan, orang tua, beli barang, dana main, berbagi, dana darurat, investasi, tabungan). Mengaktifkannya membuat kategori yang belum ada: Hiburan, Nongkrong, Traktir, Sedekah, Hadiah, Dana Darurat, Investasi, Peralatan Kamera, Tabungan.</p><button type="button" class="btn btn-primary" onclick="activateBijak()">Aktifkan Bijak</button></div>';
+        return;
+      }
+      const c = bijakCalc(ym);
+      body.innerHTML = '<div class="card"><div style="display:flex;gap:22px;flex-wrap:wrap;font-size:13px;">' +
+        '<div><div class="label-muted">Pemasukan dihitung</div><div class="num c-green" style="font-weight:800;">' + fmtM(c.income) + '</div></div>' +
+        '<div><div class="label-muted">Total pengeluaran</div><div class="num c-red" style="font-weight:800;">' + fmtM(c.spentAll) + '</div></div>' +
+        (c.unmapped > 0 ? '<div><div class="label-muted">Belum dikelompokkan</div><div class="num" style="font-weight:800;color:var(--amber);">' + fmtM(c.unmapped) + '</div></div>' : '') +
+        '</div>' + (c.unmapped > 0 ? '<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Ada kategori yang belum masuk kantong. Atur lewat tombol Atur.</div>' : '') + '</div>' +
+        bijakCardsHtml(c, fmtM);
+    }
+
+    async function ensureCategory(name) {
+      const f = STATE.categories.find((c) => c.type === 'EXPENSE' && c.name.toLowerCase() === name.toLowerCase());
+      if (f) return f.category_id;
+      const uid = STATE.user.id;
+      const ins = await sb.from('categories').insert({ category_id: genId('CAT'), user_id: uid, auth_user_id: uid, name, type: 'EXPENSE', is_active: true }).select().single();
+      if (!ins.error) return ins.data.category_id;
+      const up = await sb.from('categories').update({ is_active: true }).eq('user_id', uid).eq('type', 'EXPENSE').ilike('name', name).select().single();
+      if (up.error) throw ins.error;
+      return up.data.category_id;
+    }
+
+    async function saveBijak(cfg) {
+      const { error } = await sb.from('bijak_settings').upsert({ user_id: STATE.user.id, config: cfg, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    }
+
+    async function activateBijak() {
+      const ok = await openConfirmPopup({
+        title: 'Aktifkan Bijak',
+        message: 'Bijak akan membuat kategori pengeluaran yang belum ada dan mengelompokkan kategori ke 8 kantong. Persentase bisa diubah nanti. Lanjutkan?',
+        okText: 'Aktifkan'
+      });
+      if (!ok) return;
+      try {
+        const map = {};
+        for (const p of BIJAK_DEFAULT) for (const name of p.cats) map[await ensureCategory(name)] = p.key;
+        await saveBijak({ pockets: BIJAK_DEFAULT.map((p) => ({ key: p.key, name: p.name, kind: p.kind, pct: p.pct })), map });
+        showToast('success', 'Bijak aktif.');
+        await refreshData();
+      } catch (e) {
+        showToast('error', (e.message || e) + ' (pastikan setup-bijak.sql sudah dijalankan)');
+      }
+    }
+
+    function openBijakSettings() {
+      if (!STATE.bijak) return showToast('error', 'Aktifkan Bijak terlebih dahulu.');
+      const cfg = STATE.bijak;
+      const cats = STATE.categories.filter((c) => c.type === 'EXPENSE' && c.name.toLowerCase() !== PENGALIHAN).sort((a, b) => a.name.localeCompare(b.name));
+      const opts = (sel) => '<option value="">Tidak dikelompokkan</option>' + cfg.pockets.map((p) => '<option value="' + p.key + '"' + (sel === p.key ? ' selected' : '') + '>' + escapeHtml(p.name) + '</option>').join('');
+      document.getElementById('bjSettingsBody').innerHTML = '<div style="font-weight:800;font-size:13px;margin-bottom:6px;">Persentase dari pemasukan</div>' +
+        cfg.pockets.map((p) => '<div class="bj-row"><span>' + escapeHtml(p.name) + ' <small>(' + (p.kind === 'limit' ? 'batas' : 'target') + ')</small></span><input type="number" min="0" max="100" step="1" id="bjPct_' + p.key + '" value="' + p.pct + '" oninput="bijakTotal()" /></div>').join('') +
+        '<div id="bjTotal" style="font-size:12.5px;font-weight:800;margin:4px 0 12px;"></div>' +
+        '<div style="font-weight:800;font-size:13px;margin-bottom:6px;">Kategori masuk kantong mana</div>' +
+        cats.map((c) => '<div class="bj-row"><span>' + escapeHtml(c.name) + '</span><select data-cat="' + escapeHtml(c.category_id) + '">' + opts(cfg.map[c.category_id]) + '</select></div>').join('');
+      document.getElementById('bijakSettingsModal').classList.remove('hidden');
+      bijakTotal();
+    }
+
+    function bijakTotal() {
+      const sum = STATE.bijak.pockets.reduce((a, p) => a + (Number(document.getElementById('bjPct_' + p.key).value) || 0), 0);
+      const el = document.getElementById('bjTotal');
+      el.textContent = 'Total: ' + sum + '% ' + (sum === 100 ? '✓' : '(harus 100%)');
+      el.style.color = sum === 100 ? 'var(--green)' : 'var(--red)';
+    }
+
+    function closeBijakSettings() { document.getElementById('bijakSettingsModal').classList.add('hidden'); }
+
+    async function saveBijakSettings() {
+      const pockets = STATE.bijak.pockets.map((p) => ({ ...p, pct: Number(document.getElementById('bjPct_' + p.key).value) || 0 }));
+      if (pockets.reduce((a, p) => a + p.pct, 0) !== 100) return showToast('error', 'Total persentase harus 100%.');
+      const map = {};
+      document.querySelectorAll('#bjSettingsBody select[data-cat]').forEach((sel) => { if (sel.value) map[sel.dataset.cat] = sel.value; });
+      const ok = await openConfirmPopup({ title: 'Simpan Pengaturan Bijak', message: 'Simpan persentase dan pengelompokan kategori ini?', okText: 'Simpan' });
+      if (!ok) return;
+      try { await saveBijak({ pockets, map }); } catch (e) { return showToast('error', e.message || String(e)); }
+      showToast('success', 'Pengaturan Bijak disimpan.');
+      closeBijakSettings();
+      await refreshData();
+    }
+
+    // Periode laporan: satu bulan jika bulan dan tahun dipilih, selain itu bulan ini
+    function bijakReportInfo() {
+      const y = document.getElementById('repYearSel').value, m = document.getElementById('repMonthSel').value;
+      const single = y && y !== 'ALL' && m && m !== 'ALL';
+      return { ym: single ? y + '-' + m : getTodayIso().slice(0, 7), single };
+    }
+
+    function renderReportBijak() {
+      const el = document.getElementById('reportBijak');
+      if (!STATE.bijak) { el.innerHTML = ''; return; }
+      const info = bijakReportInfo();
+      const c = bijakCalc(info.ym);
+      el.innerHTML = '<h3 style="margin:0 0 4px;font-size:15px;">Rencana Bijak — ' + bjLabelYm(info.ym) + '</h3>' +
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Dasar: pemasukan ' + formatRp(c.income) + ' (tanpa Pengalihan Harta), pengeluaran ' + formatRp(c.spentAll) + '.' +
+        (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi Bijak menampilkan bulan ini.') + '</div>' + bijakCardsHtml(c, formatRp);
+    }
+
+    function bijakFormalHtml(table) {
+      if (!STATE.bijak) return '';
+      const info = bijakReportInfo();
+      const c = bijakCalc(info.ym);
+      return '<h3>Rencana Bijak - ' + bjLabelYm(info.ym) + '</h3><p class="fr-meta">Dasar: pemasukan ' + formatRp(c.income) + ' (tanpa Pengalihan Harta), pengeluaran ' + formatRp(c.spentAll) + '.' +
+        (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi ditampilkan bulan ini.') + '</p>' +
+        table(['Kantong', 'Jenis', 'Porsi', 'Batas / Target', 'Terpakai', 'Status'], c.pockets.map((p) =>
+          [p.name, p.kind === 'limit' ? 'Batas' : 'Target', p.pct + '%', formatRp(p.limit), formatRp(p.spent), bijakLabel(p, formatRp)]));
+    }
+
     function renderReport() {
       const ySel = document.getElementById('repYearSel').value || 'ALL';
       const mSel = document.getElementById('repMonthSel').value || 'ALL';
@@ -2481,6 +2724,7 @@
       document.getElementById('repExpense').textContent = formatRp(exp);
       document.getElementById('repBankCash').textContent = formatRp(STATE.bank_balance) + ' / ' + formatRp(STATE.cash_balance);
       document.getElementById('repAsset').textContent = formatRp(STATE.total_asset);
+      renderReportBijak();
 
       const listEl = document.getElementById('reportCardList');
       if (!filtered.length) {
@@ -2488,7 +2732,7 @@
         return;
       }
 
-      listEl.innerHTML = filtered.map((t) => buildTrxCardHtml(t, false)).join('');
+      listEl.innerHTML = filtered.map((t) => buildTrxCardHtml(t, false, true)).join('');
     }
 
     window.addEventListener('pagehide', () => {
