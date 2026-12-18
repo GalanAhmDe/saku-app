@@ -608,6 +608,8 @@
       #formalReport tr { page-break-inside:avoid; }
       #formalReport .fr-foot { font-size:9px; color:#555; border-top:1px solid #999; padding-top:4px; }
       .topbar, .glass-rail, .toast-stack, .modal-backdrop, .no-print { display: none !important; }
+      .pb-before { break-before: page; page-break-before: always; }
+      .trx-item-card, #reportBijak { break-inside: avoid; }
       body, body.dark { background: #FFFFFF; color: #0F172A; }
       .card, .trx-item-card { box-shadow: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; transform: none !important; }
     }
@@ -1209,6 +1211,8 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" onclick="triggerPrintPdf(false)">PDF Kreatif</button>
               <button type="button" class="btn btn-secondary" onclick="triggerPrintPdf(true)">PDF Formal</button>
+              <button type="button" class="icon-btn" title="Sembunyikan / tampilkan nominal di PDF" onclick="toggleReportMask()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+              <span id="pdfMaskLabel" style="font-size:12px;color:var(--text-muted);align-self:center;"></span>
             </div>
           </div>
         </div>
@@ -1237,7 +1241,7 @@
           </div>
 
           <div id="reportBijak" style="margin-bottom:14px;"></div>
-          <div id="reportCardList" class="trx-card-list"></div>
+          <div id="reportTrxWrap"><h3 style="margin:0 0 8px;font-size:15px;">Riwayat Transaksi</h3><div id="reportCardList" class="trx-card-list"></div></div>
         </div>
       </section>
       <section id="pageBijak" class="hidden anim-enter">
@@ -1245,7 +1249,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
             <div>
               <h2 style="margin:0;font-size:18px;">Bijak — Pembagian Dana</h2>
-              <div style="font-size:12.5px;color:var(--text-muted);">Batas dihitung dari pemasukan bulan terpilih (tanpa Pengalihan Harta) dan dihitung ulang tiap bulan.</div>
+              <div style="font-size:12.5px;color:var(--text-muted);">Dihitung dari transaksi Rekening saja (cash dan Pengalihan Harta tidak ikut), per bulan. Sisa pemasukan masuk Tabungan, lalu Dana darurat dan Investasi diisi penuh di akhir bulan.</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <button type="button" class="icon-btn" onclick="bijakShift(-1)" title="Bulan sebelumnya">‹</button>
@@ -1524,7 +1528,7 @@
             '<div class="trx-item-note">' + escapeHtml(t.note || 'Tanpa catatan') + '</div>' +
           '</div>' +
           '<div class="trx-item-right">' +
-            '<span class="trx-item-amount num ' + amtColor + '">' + prefix + (raw ? formatRp : fmtM)(t.amount) + '</span>' +
+            '<span class="trx-item-amount num ' + amtColor + '">' + prefix + (raw ? fmtP : fmtM)(t.amount) + '</span>' +
             actionsHtml +
           '</div>' +
         '</div>'
@@ -1792,6 +1796,12 @@
     }
 
     function fmtM(n) { return STATE.maskBalance ? 'Rp ****' : formatRp(n); }
+    // Khusus laporan PDF: awalnya tampil, agar dokumen tidak tercetak tersensor tanpa disengaja
+    function fmtP(n) { return STATE.pdfMask ? 'Rp ****' : formatRp(n); }
+    function toggleReportMask() {
+      STATE.pdfMask = !STATE.pdfMask;
+      renderReport();
+    }
 
     function toggleMaskBalance() {
       STATE.maskBalance = !STATE.maskBalance;
@@ -2392,6 +2402,13 @@
       window.print();
     }
     window.addEventListener('afterprint', () => document.body.classList.remove('print-formal'));
+    // Cetak selalu memakai tampilan terang, walau aplikasi sedang mode gelap
+    window.addEventListener('beforeprint', () => {
+      if (document.body.classList.contains('dark')) { document.body.classList.remove('dark'); document.body.dataset.wasDark = '1'; }
+    });
+    window.addEventListener('afterprint', () => {
+      if (document.body.dataset.wasDark === '1') { document.body.classList.add('dark'); delete document.body.dataset.wasDark; }
+    });
 
     function buildFormalReport() {
       const y = document.getElementById('repYearSel').value;
@@ -2412,12 +2429,12 @@
         '<div class="fr-head"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="8" fill="#16A34A"></rect><g transform="translate(5 5) scale(1.0)" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></g></svg><div><div class="fr-brand">SAKU</div><div class="fr-sub">Aplikasi Manajemen Uang</div></div><div class="fr-title">LAPORAN KEUANGAN</div></div>' +
         '<p class="fr-meta">' + escapeHtml(document.getElementById('reportMeta').textContent) + '<br>Tanggal cetak: ' + getTodayIso() + '</p>' +
         '<h3>Ringkasan</h3>' + table(['Keterangan', 'Jumlah'], [
-          ['Total pemasukan', formatRp(total.INCOME)], ['Total pengeluaran', formatRp(total.EXPENSE)],
-          ['Selisih periode', formatRp(total.INCOME - total.EXPENSE)], ['Saldo rekening saat ini', formatRp(STATE.bank_balance)],
-          ['Saldo cash saat ini', formatRp(STATE.cash_balance)], ['Total aset saat ini', formatRp(STATE.total_asset)]]) +
-        bijakFormalHtml(table) + '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), formatRp(cats[k])])) +
+          ['Total pemasukan', fmtP(total.INCOME)], ['Total pengeluaran', fmtP(total.EXPENSE)],
+          ['Selisih periode', fmtP(total.INCOME - total.EXPENSE)], ['Saldo rekening saat ini', fmtP(STATE.bank_balance)],
+          ['Saldo cash saat ini', fmtP(STATE.cash_balance)], ['Total aset saat ini', fmtP(STATE.total_asset)]]) +
+        bijakFormalHtml(table) + '<h3>Rekap Kategori</h3>' + table(['Jenis', 'Kategori', 'Jumlah'], Object.keys(cats).sort().map((k) => [...k.split('|'), fmtP(cats[k])])) +
         '<h3>Rincian Transaksi</h3>' + table(['No', 'Tanggal', 'Jenis', 'Kategori', 'Sumber', 'Catatan', 'Jumlah'],
-          rows.map((t, i) => [i + 1, t.trx_date, t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', formatRp(t.amount)])) + '<p class="fr-foot">Dokumen ini dibuat otomatis oleh aplikasi SAKU.</p>';
+          rows.map((t, i) => [i + 1, t.trx_date, t.type === 'INCOME' ? 'Masuk' : 'Keluar', t.category_name, t.payment_method === 'CASH' ? 'Cash' : 'Rekening', t.note || '-', fmtP(t.amount)])) + '<p class="fr-foot">Dokumen ini dibuat otomatis oleh aplikasi SAKU.</p>';
     }
 
     function goHome() {
@@ -2540,10 +2557,11 @@
       renderBijak();
     }
 
-    // Batas dihitung dari pemasukan bulan itu, bukan dari saldo, jadi tidak menyusut berulang.
+    // Hanya transaksi Rekening. Pengeluaran pos "batas" mengurangi dana; sisanya mengalir ke Tabungan,
+    // lalu Dana darurat dan Investasi diisi penuh (darurat dulu) dari sisa tersebut.
     function bijakCalc(ym) {
       const cfg = STATE.bijak;
-      const tx = STATE.transactions.filter((t) => String(t.trx_date).indexOf(ym) === 0 && String(t.category_name).toLowerCase() !== PENGALIHAN);
+      const tx = STATE.transactions.filter((t) => String(t.trx_date).indexOf(ym) === 0 && t.payment_method === 'BANK' && String(t.category_name).toLowerCase() !== PENGALIHAN);
       const income = tx.filter((t) => t.type === 'INCOME').reduce((a, t) => a + Number(t.amount), 0);
       const spentBy = {};
       let unmapped = 0;
@@ -2554,23 +2572,41 @@
         const k = cfg.map[t.category_id];
         if (k) spentBy[k] = (spentBy[k] || 0) + a; else unmapped += a;
       });
+      const ongoing = ym >= getTodayIso().slice(0, 7);
+      const by = {};
+      cfg.pockets.forEach((p) => { by[p.key] = { ...p, limit: Math.round(income * p.pct / 100) }; });
+      const act = (k) => spentBy[k] || 0;
+      const neg = cfg.pockets.filter((p) => p.kind === 'limit').reduce((a, p) => a + act(p.key), 0) + unmapped;
+      const remaining = income - neg - act('darurat') - act('investasi') - act('tabungan');
+      const dT = by.darurat ? by.darurat.limit : 0;
+      const iT = by.investasi ? by.investasi.limit : 0;
+      const fillD = Math.min(Math.max(0, dT - act('darurat')), Math.max(0, remaining));
+      const fillI = Math.min(Math.max(0, iT - act('investasi')), Math.max(0, remaining - fillD));
+      const dVal = act('darurat') + fillD;
+      const iVal = act('investasi') + fillI;
+      const val = { darurat: dVal, investasi: iVal, tabungan: income - neg - dVal - iVal };
       const pockets = cfg.pockets.map((p) => {
-        const limit = Math.round(income * p.pct / 100);
-        const spent = spentBy[p.key] || 0;
+        const q = by[p.key];
+        const spent = p.kind === 'limit' ? act(p.key) : (val[p.key] !== undefined ? val[p.key] : act(p.key));
         let state = 'ok';
         if (income <= 0) state = 'none';
-        else if (p.kind === 'target') state = spent >= limit && limit > 0 ? 'done' : 'ok';
-        else if (spent > limit) state = 'over';
-        else if (spent === limit && limit > 0) state = 'full';
-        else if (limit > 0 && spent / limit >= 0.8) state = 'warn';
-        return { ...p, limit, spent, state, ratio: limit > 0 ? spent / limit : (spent > 0 ? 1 : 0) };
+        else if (p.kind === 'target') state = spent < 0 ? 'over' : (spent >= q.limit ? 'done' : 'warn');
+        else if (spent > q.limit) state = 'over';
+        else if (spent === q.limit && q.limit > 0) state = 'full';
+        else if (q.limit > 0 && spent / q.limit >= 0.8) state = 'warn';
+        return { ...q, spent, state, ongoing, ratio: q.limit > 0 ? Math.max(0, spent / q.limit) : (spent > 0 ? 1 : 0) };
       });
-      return { income, spentAll, unmapped, pockets };
+      const rank = ['tabungan', 'darurat', 'investasi', 'orangtua'];
+      pockets.sort((a, b) => (rank.indexOf(a.key) < 0 ? 99 : rank.indexOf(a.key)) - (rank.indexOf(b.key) < 0 ? 99 : rank.indexOf(b.key)));
+      return { income, spentAll, unmapped, ongoing, pockets };
     }
 
     function bijakLabel(p, fmt) {
-      return { over: 'Melebihi ' + fmt(p.spent - p.limit), full: 'Penuh', warn: 'Hampir penuh', done: 'Tercapai', none: 'Belum ada pemasukan',
-        ok: (p.kind === 'limit' ? 'Sisa ' : 'Kurang ') + fmt(p.limit - p.spent) }[p.state];
+      const tg = p.kind === 'target';
+      return { over: tg ? 'Minus ' + fmt(-p.spent) : 'Melebihi ' + fmt(p.spent - p.limit), full: 'Penuh', none: 'Belum ada pemasukan',
+        warn: tg ? 'Kurang ' + fmt(p.limit - p.spent) : 'Hampir penuh',
+        done: p.key === 'tabungan' ? 'Di atas target' : (p.ongoing ? 'Terisi penuh (perkiraan)' : 'Terisi penuh'),
+        ok: 'Sisa ' + fmt(p.limit - p.spent) }[p.state];
     }
 
     function bijakCardsHtml(c, fmt) {
@@ -2594,10 +2630,10 @@
       }
       const c = bijakCalc(ym);
       body.innerHTML = '<div class="card"><div style="display:flex;gap:22px;flex-wrap:wrap;font-size:13px;">' +
-        '<div><div class="label-muted">Pemasukan dihitung</div><div class="num c-green" style="font-weight:800;">' + fmtM(c.income) + '</div></div>' +
-        '<div><div class="label-muted">Total pengeluaran</div><div class="num c-red" style="font-weight:800;">' + fmtM(c.spentAll) + '</div></div>' +
+        '<div><div class="label-muted">Pemasukan Rekening</div><div class="num c-green" style="font-weight:800;">' + fmtM(c.income) + '</div></div>' +
+        '<div><div class="label-muted">Pengeluaran Rekening</div><div class="num c-red" style="font-weight:800;">' + fmtM(c.spentAll) + '</div></div>' +
         (c.unmapped > 0 ? '<div><div class="label-muted">Belum dikelompokkan</div><div class="num" style="font-weight:800;color:var(--amber);">' + fmtM(c.unmapped) + '</div></div>' : '') +
-        '</div>' + (c.unmapped > 0 ? '<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Ada kategori yang belum masuk kantong. Atur lewat tombol Atur.</div>' : '') + '</div>' +
+        '</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + (c.ongoing ? 'Bulan berjalan: Dana darurat dan Investasi ditampilkan sebagai perkiraan terisi penuh di akhir bulan. ' : '') + (c.unmapped > 0 ? 'Ada pengeluaran yang belum masuk kantong, atur lewat tombol Atur.' : '') + '</div></div>' +
         bijakCardsHtml(c, fmtM);
     }
 
@@ -2680,22 +2716,23 @@
 
     function renderReportBijak() {
       const el = document.getElementById('reportBijak');
+      document.getElementById('reportTrxWrap').classList.toggle('pb-before', Boolean(STATE.bijak));
       if (!STATE.bijak) { el.innerHTML = ''; return; }
       const info = bijakReportInfo();
       const c = bijakCalc(info.ym);
       el.innerHTML = '<h3 style="margin:0 0 4px;font-size:15px;">Rencana Bijak — ' + bjLabelYm(info.ym) + '</h3>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Dasar: pemasukan ' + formatRp(c.income) + ' (tanpa Pengalihan Harta), pengeluaran ' + formatRp(c.spentAll) + '.' +
-        (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi Bijak menampilkan bulan ini.') + '</div>' + bijakCardsHtml(c, formatRp);
+        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening saja, tanpa Pengalihan Harta), pengeluaran ' + fmtP(c.spentAll) + '.' +
+        (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi Bijak menampilkan bulan ini.') + '</div>' + bijakCardsHtml(c, fmtP);
     }
 
     function bijakFormalHtml(table) {
       if (!STATE.bijak) return '';
       const info = bijakReportInfo();
       const c = bijakCalc(info.ym);
-      return '<h3>Rencana Bijak - ' + bjLabelYm(info.ym) + '</h3><p class="fr-meta">Dasar: pemasukan ' + formatRp(c.income) + ' (tanpa Pengalihan Harta), pengeluaran ' + formatRp(c.spentAll) + '.' +
+      return '<h3>Rencana Bijak - ' + bjLabelYm(info.ym) + '</h3><p class="fr-meta">Dasar: pemasukan ' + fmtP(c.income) + ' (Rekening saja, tanpa Pengalihan Harta), pengeluaran ' + fmtP(c.spentAll) + '.' +
         (info.single ? '' : ' Periode laporan mencakup banyak bulan, jadi ditampilkan bulan ini.') + '</p>' +
-        table(['Kantong', 'Jenis', 'Porsi', 'Batas / Target', 'Terpakai', 'Status'], c.pockets.map((p) =>
-          [p.name, p.kind === 'limit' ? 'Batas' : 'Target', p.pct + '%', formatRp(p.limit), formatRp(p.spent), bijakLabel(p, formatRp)]));
+        table(['Kantong', 'Jenis', 'Porsi', 'Batas / Target', 'Terpakai / Terkumpul', 'Status'], c.pockets.map((p) =>
+          [p.name, p.kind === 'limit' ? 'Batas' : 'Target', p.pct + '%', fmtP(p.limit), fmtP(p.spent), bijakLabel(p, fmtP)]));
     }
 
     function renderReport() {
@@ -2720,11 +2757,12 @@
       const uname = (STATE.user && STATE.user.user_metadata && STATE.user.user_metadata.name) || (STATE.user && STATE.user.email) || '-';
       document.getElementById('reportMeta').textContent =
         'Akun: ' + uname + ' (' + (STATE.user ? STATE.user.email : '-') + ') • Periode: ' + formatPeriodLabel(ySel, mSel);
-      document.getElementById('repIncome').textContent = formatRp(inc);
-      document.getElementById('repExpense').textContent = formatRp(exp);
-      document.getElementById('repBankCash').textContent = formatRp(STATE.bank_balance) + ' / ' + formatRp(STATE.cash_balance);
-      document.getElementById('repAsset').textContent = formatRp(STATE.total_asset);
+      document.getElementById('repIncome').textContent = fmtP(inc);
+      document.getElementById('repExpense').textContent = fmtP(exp);
+      document.getElementById('repBankCash').textContent = fmtP(STATE.bank_balance) + ' / ' + fmtP(STATE.cash_balance);
+      document.getElementById('repAsset').textContent = fmtP(STATE.total_asset);
       renderReportBijak();
+      document.getElementById('pdfMaskLabel').textContent = STATE.pdfMask ? 'Nominal di PDF: disembunyikan' : 'Nominal di PDF: tampil';
 
       const listEl = document.getElementById('reportCardList');
       if (!filtered.length) {
